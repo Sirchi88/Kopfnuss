@@ -238,8 +238,16 @@ function figureHTML(p, cls = '') {
 const Sound = {
   ctx: null, on: store.get('kn_sound', true) !== false,
   init() { if (this.ctx) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nbuf = b; } catch (e) {} },
+  wake(extra = 0) {
+    const c = this.ctx; if (!c) return;
+    if (c.state === 'suspended') c.resume().catch(() => {});
+    clearTimeout(this.idleT);
+    this.idleT = setTimeout(() => { if (c.state === 'running') c.suspend().catch(() => {}); }, 2500 + extra * 1000);
+  },
+  sleep() { clearTimeout(this.idleT); if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
   tone(f, d = .12, type = 'square', v = .08, when = 0, slide) {
     if (!this.on || !this.ctx) return;
+    this.wake(when + d);
     const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
@@ -247,6 +255,7 @@ const Sound = {
   },
   noise(d = .1, v = .1, when = 0, hp = 800) {
     if (!this.on || !this.ctx || !this.nbuf) return;
+    this.wake(when + d);
     const t = this.ctx.currentTime + when, src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
     src.buffer = this.nbuf; f.type = 'highpass'; f.frequency.value = hp;
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
@@ -410,8 +419,8 @@ class GuestTransport {
     this.hb = setInterval(() => {
       if (!this.r.connected()) return;
       this.send({ t: 'ping' });
-      if (this.ever && this.lastPong && Date.now() - this.lastPong > 10000 && !this.isLost) { this.isLost = true; this.h.onClose(); }
-    }, 3000);
+      if (this.ever && this.lastPong && Date.now() - this.lastPong > 14000 && !this.isLost) { this.isLost = true; this.h.onClose(); }
+    }, 4500);
     this.nfT = setTimeout(() => { if (!this.ever && !this.hostAlive && !this.destroyed) this.h.onError(this.linked ? 'notfound' : 'network'); }, 10000);
   }
   lost() { if (!this.isLost && this.ever) { this.isLost = true; this.h.onClose(); } }

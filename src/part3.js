@@ -22,6 +22,7 @@ function banner(text) {
 let wakeLock = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } } catch (e) {} }
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') Sound.sleep();
   if (document.visibilityState === 'visible') {
     if (C.screen === 'game' || C.screen === 'lobby') keepAwake();
     if (!C.isHost && C.net && !LOCAL && !C.net.isOpen() && C.net.ever) C.net.lost();
@@ -57,17 +58,18 @@ function applyXmas() {
 function startSnow() {
   SNOW.on = true;
   if (!SNOW.cv) { SNOW.cv = document.createElement('canvas'); SNOW.cv.id = 'snow'; document.body.insertBefore(SNOW.cv, $('#app')); }
-  const cv = SNOW.cv, dpr = Math.min(2, devicePixelRatio || 1);
+  const cv = SNOW.cv, dpr = 1;
   const size = () => { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; };
   size(); SNOW.size = size; addEventListener('resize', size);
-  const n = Math.round(Math.min(60, innerWidth / 9));
+  const n = Math.round(Math.min(40, innerWidth / 11));
   SNOW.flakes = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), r: .8 + Math.random() * 2.2, v: .015 + Math.random() * .03, w: Math.random() * 6.28, a: .35 + Math.random() * .5 }));
   cv.style.display = '';
   const ctx = cv.getContext('2d');
   const loop = t => {
     if (!SNOW.on) return;
     SNOW.raf = requestAnimationFrame(loop);
-    if (document.hidden || t - SNOW.last < 33) return; // ~30 fps reicht für Schnee
+    if (document.hidden || C.screen === 'game' || t - SNOW.last < 50) { if (C.screen === 'game' && !SNOW.cleared) { ctx.clearRect(0, 0, cv.width, cv.height); SNOW.cleared = true; } return; } // 20 fps, im Spiel aus (Akku)
+    SNOW.cleared = false;
     const dt = Math.min(.1, (t - (SNOW.last || t)) / 1000); SNOW.last = t;
     const W = cv.width, H = cv.height;
     ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#fff';
@@ -564,7 +566,18 @@ function sizeBoard() {
   placeTokens(true);
   if (C.s) placeDice(C.s.lastDice);
 }
-window.addEventListener('resize', () => { if (C.screen === 'game') setTimeout(sizeBoard, 50); });
+// Nach dem Drehen (quer → hochkant) misst iOS die Größe erst verspätet: mehrfach neu ausrichten
+function relayout() {
+  resetViewport();
+  const m = document.querySelector('meta[name=viewport]');
+  if (m) { const c = m.content; m.content = c + ',width=device-width'; m.content = c; }
+  if (C.screen === 'game') sizeBoard();
+}
+let relayT = [];
+function relayoutSoon() { relayT.forEach(clearTimeout); relayT = [60, 250, 600, 1200].map(ms => setTimeout(relayout, ms)); }
+window.addEventListener('resize', relayoutSoon);
+window.addEventListener('orientationchange', relayoutSoon);
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', relayoutSoon);
 
 function tokenXY(p, pos) {
   const f = $('#f' + pos), tk = $('#tk' + p); if (!f || !tk) return [0, 0];

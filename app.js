@@ -238,8 +238,16 @@ function figureHTML(p, cls = '') {
 const Sound = {
   ctx: null, on: store.get('kn_sound', true) !== false,
   init() { if (this.ctx) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nbuf = b; } catch (e) {} },
+  wake(extra = 0) {
+    const c = this.ctx; if (!c) return;
+    if (c.state === 'suspended') c.resume().catch(() => {});
+    clearTimeout(this.idleT);
+    this.idleT = setTimeout(() => { if (c.state === 'running') c.suspend().catch(() => {}); }, 2500 + extra * 1000);
+  },
+  sleep() { clearTimeout(this.idleT); if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
   tone(f, d = .12, type = 'square', v = .08, when = 0, slide) {
     if (!this.on || !this.ctx) return;
+    this.wake(when + d);
     const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
@@ -247,6 +255,7 @@ const Sound = {
   },
   noise(d = .1, v = .1, when = 0, hp = 800) {
     if (!this.on || !this.ctx || !this.nbuf) return;
+    this.wake(when + d);
     const t = this.ctx.currentTime + when, src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
     src.buffer = this.nbuf; f.type = 'highpass'; f.frequency.value = hp;
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
@@ -410,8 +419,8 @@ class GuestTransport {
     this.hb = setInterval(() => {
       if (!this.r.connected()) return;
       this.send({ t: 'ping' });
-      if (this.ever && this.lastPong && Date.now() - this.lastPong > 10000 && !this.isLost) { this.isLost = true; this.h.onClose(); }
-    }, 3000);
+      if (this.ever && this.lastPong && Date.now() - this.lastPong > 14000 && !this.isLost) { this.isLost = true; this.h.onClose(); }
+    }, 4500);
     this.nfT = setTimeout(() => { if (!this.ever && !this.hostAlive && !this.destroyed) this.h.onError(this.linked ? 'notfound' : 'network'); }, 10000);
   }
   lost() { if (!this.isLost && this.ever) { this.isLost = true; this.h.onClose(); } }
@@ -948,6 +957,7 @@ function banner(text) {
 let wakeLock = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } } catch (e) {} }
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') Sound.sleep();
   if (document.visibilityState === 'visible') {
     if (C.screen === 'game' || C.screen === 'lobby') keepAwake();
     if (!C.isHost && C.net && !LOCAL && !C.net.isOpen() && C.net.ever) C.net.lost();
@@ -983,17 +993,18 @@ function applyXmas() {
 function startSnow() {
   SNOW.on = true;
   if (!SNOW.cv) { SNOW.cv = document.createElement('canvas'); SNOW.cv.id = 'snow'; document.body.insertBefore(SNOW.cv, $('#app')); }
-  const cv = SNOW.cv, dpr = Math.min(2, devicePixelRatio || 1);
+  const cv = SNOW.cv, dpr = 1;
   const size = () => { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; };
   size(); SNOW.size = size; addEventListener('resize', size);
-  const n = Math.round(Math.min(60, innerWidth / 9));
+  const n = Math.round(Math.min(40, innerWidth / 11));
   SNOW.flakes = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), r: .8 + Math.random() * 2.2, v: .015 + Math.random() * .03, w: Math.random() * 6.28, a: .35 + Math.random() * .5 }));
   cv.style.display = '';
   const ctx = cv.getContext('2d');
   const loop = t => {
     if (!SNOW.on) return;
     SNOW.raf = requestAnimationFrame(loop);
-    if (document.hidden || t - SNOW.last < 33) return; // ~30 fps reicht für Schnee
+    if (document.hidden || C.screen === 'game' || t - SNOW.last < 50) { if (C.screen === 'game' && !SNOW.cleared) { ctx.clearRect(0, 0, cv.width, cv.height); SNOW.cleared = true; } return; } // 20 fps, im Spiel aus (Akku)
+    SNOW.cleared = false;
     const dt = Math.min(.1, (t - (SNOW.last || t)) / 1000); SNOW.last = t;
     const W = cv.width, H = cv.height;
     ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#fff';
@@ -1490,7 +1501,18 @@ function sizeBoard() {
   placeTokens(true);
   if (C.s) placeDice(C.s.lastDice);
 }
-window.addEventListener('resize', () => { if (C.screen === 'game') setTimeout(sizeBoard, 50); });
+// Nach dem Drehen (quer → hochkant) misst iOS die Größe erst verspätet: mehrfach neu ausrichten
+function relayout() {
+  resetViewport();
+  const m = document.querySelector('meta[name=viewport]');
+  if (m) { const c = m.content; m.content = c + ',width=device-width'; m.content = c; }
+  if (C.screen === 'game') sizeBoard();
+}
+let relayT = [];
+function relayoutSoon() { relayT.forEach(clearTimeout); relayT = [60, 250, 600, 1200].map(ms => setTimeout(relayout, ms)); }
+window.addEventListener('resize', relayoutSoon);
+window.addEventListener('orientationchange', relayoutSoon);
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', relayoutSoon);
 
 function tokenXY(p, pos) {
   const f = $('#f' + pos), tk = $('#tk' + p); if (!f || !tk) return [0, 0];

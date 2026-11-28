@@ -787,3 +787,24 @@ body.xmas .logo span:first-child{position:relative;}
 body.xmas .logo span:first-child::before{content:"";position:absolute;left:-18%;top:-52%;width:110%;height:70%;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 80'><path d='M14 62 C26 30 52 6 86 22 C70 26 64 40 66 62 Z' fill='%23e8202e' stroke='%230b0220' stroke-width='4' stroke-linejoin='round'/><path d='M30 34 C44 18 62 14 78 20' fill='none' stroke='%23ff6b74' stroke-width='5' stroke-linecap='round' opacity='.7'/><rect x='6' y='56' width='70' height='18' rx='9' fill='%23fff' stroke='%230b0220' stroke-width='4'/><circle cx='86' cy='24' r='10' fill='%23fff' stroke='%230b0220' stroke-width='4'/></svg>") center/contain no-repeat;transform:rotate(-14deg);z-index:2;}
 body.xmas .splash .tagline::after{content:" 🎄";}
 body.xmas .splash .logo span:first-child::before{display:none;}
+
+/* ---------- v7: Akku sparen & Drehen ---------- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+/* Im Spiel & in der Lobby keine Endlos-Deko-Animationen (jede davon lässt die Grafik dauernd arbeiten) */
+body[data-scr="game"] .arena,body[data-scr="game"] .fig.idle,body[data-scr="game"] .fig.idle .fhead,body[data-scr="game"] .fig .aura,body[data-scr="game"] .fig .aura i,
+body[data-scr="game"] .keybar .ks.key,body[data-scr="game"] .crown,body[data-scr="game"] .round .fin,body[data-scr="game"] .vrcore span,body[data-scr="game"] .field .marker b,
+body[data-scr="game"] .waiting-dots::after,body[data-scr="game"] .field.vault.haskey::before,body[data-scr="game"] .vault-door::before,
+body[data-scr="lobby"] .fig.idle,body[data-scr="lobby"] .fig.idle .fhead,body[data-scr="lobby"] .fig .aura,body[data-scr="lobby"] .fig .aura i,body[data-scr="lobby"] .waiting-dots::after,
+body[data-scr="lobby"] .blob,body[data-scr="home"] .blob{animation:none!important;}
+.arena{-webkit-mask-image:none;mask-image:none;}
+/* Würfel-Knopf: nur sanft, ohne teure Schatten-Animation */
+.rollbtn{animation:rollPulse2 1.4s ease-in-out infinite!important;}
+@keyframes rollPulse2{50%{transform:scale(1.03);}}
+/* Quer gehalten: Hinweis statt kaputtem Layout */
+.rotate-hint{display:none;}
+@media (orientation:landscape) and (max-height:500px){
+  .rotate-hint{display:flex;position:fixed;inset:0;z-index:500;background:#0b0220;color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-weight:900;font-size:20px;text-align:center;}
+  .rotate-hint span{font-size:64px;animation:rotHint 1.6s ease-in-out infinite;}
+  #app,#chatbtn,#chatpanel,#chatpop,#snow{visibility:hidden;}
+}
+@keyframes rotHint{0%,30%{transform:rotate(-90deg);}60%,100%{transform:rotate(0);}}
