@@ -980,7 +980,7 @@ const F1 = rows(`
 2023|Max Verstappen
 2024|Max Verstappen
 `);
-gen('sport', F1, r => `Wer wurde ${r[0]} Formel-1-Weltmeister?`);
+gen('sport', F1.filter((r, i) => i % 3 === 0), r => `Wer wurde ${r[0]} Formel-1-Weltmeister?`);
 const CL = rows(`
 2000|Real Madrid
 2001|FC Bayern München
@@ -2649,4 +2649,6 @@ Bagel|Jüdisch-osteuropäische Küche
 `);
 gen('essen', DISH2, r => `Wo hat das Gericht „${r[0]}“ seinen Ursprung?`);
 
+
+window.KN_GEN = { gen, rows, sh };
 })();

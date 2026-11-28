@@ -28,7 +28,7 @@ Lasst den Bildschirm während des Spiels an. Der Host sollte die App nicht in de
 - **🗺️ Großes Brett (9×11):** Außen ein Ring, vier Wege führen nach innen in den **🏛️ Tresorraum**. An Kreuzungen wählst du selbst die Richtung.
 - **🔑 Schlüssel sammeln:** Kategorie-Felder im Ring sind Schlüssel-Fragen. Pro Kategorie brauchst du **3 Schlüssel**.
 - **🔐 Tresore:** Erst mit 3 Schlüsseln einer Kategorie darfst du in den Tresorraum. Dort reichen 2 von 3 richtigen Fragen (im Tresor-Rennen alle 3), das bringt 👑 und +300.
-- **Keine Wiederholungen:** Die App merkt sich gespielte Fragen über Spiele hinweg. Eine Frage kommt erst wieder, wenn alle anderen ihres Stapels durch sind. Insgesamt sind es über 4.000 Fragen und Aufgaben.
+- **Keine Wiederholungen:** Die App merkt sich gespielte Fragen über Spiele hinweg. Eine Frage kommt erst wieder, wenn alle anderen ihres Stapels durch sind. Insgesamt sind es über 10.000 Fragen und Aufgaben.
 - **Sonderfelder**
   - ⚡ **Blitzrunde:** Wahr/Falsch mit je 5 Sekunden
   - 🎯 **Schätz-Duell:** Wer näher dran ist, gewinnt
