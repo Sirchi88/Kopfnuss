@@ -930,3 +930,21 @@ body.sheet-open .chatpop{top:calc(var(--safe-top) + 8px);right:50%;transform:tra
 .opts.np3:not(.tf):not(.who2) .opt .who,.opts.np4:not(.tf):not(.who2) .opt .who{position:absolute;right:6px;top:50%;transform:translateY(-50%);flex-basis:auto;flex-wrap:nowrap;gap:2px;margin:0;}
 .opts.np3 .opt .who .wb i,.opts.np4 .opt .who .wb i{width:24px;height:24px;font-size:14px;border-width:2px;}
 .opts.np3 .opt .who .wb small,.opts.np4 .opt .who .wb small{font-size:7.5px;max-width:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* ---------- v11: Stabilität auf dem iPhone – wenige Grafik-Ebenen ---------- */
+/* Hintergrund-Effekte mit Weichzeichner im Spiel aus (fressen viel Grafikspeicher) */
+body[data-scr="game"] .blob,body[data-scr="game"] .grid-floor,body[data-scr="game"] #snow,.boardwrap::before,.sparkles{display:none!important;}
+/* Brett = EINE flache Ebene, die als Ganzes geneigt wird */
+.board,.board .field,.board .field *,.board .vaultroom,.board .vaultroom *,.board .vrcore,.board .vrcore *,.board .dicearea,.board .logoarea,.board .finfo{transform-style:flat!important;}
+.board .field,.board .vaultroom,.board .vrcore{transform:none!important;}
+.board .field.peek{transform:scale(1.18)!important;}
+.board .field.target{animation:targetPulse2 1s ease-in-out infinite!important;}
+@keyframes targetPulse2{0%,100%{box-shadow:0 0 0 3px #fff,0 0 14px #fff;}50%{box-shadow:0 0 0 5px var(--yellow),0 0 26px var(--yellow);}}
+.board .field.hl{animation:hl2 .55s ease-in-out 3!important;}
+@keyframes hl2{50%{transform:scale(1.12);box-shadow:0 0 0 4px #fff,0 0 24px #fff;}}
+/* Figuren: eigene flache Ebene über dem Brett, stehen aufrecht */
+#tokenlayer{position:absolute;inset:0;pointer-events:none;z-index:6;}
+#tokenlayer .token{transform-style:flat;z-index:auto;}
+#tokenlayer .token .stand{transform:none!important;transform-style:flat!important;}
+#tokenlayer .token .tshadow{transform:none!important;bottom:-2%;}
+#tokenlayer .token .fig{--fs:calc(var(--cell)*.86);}

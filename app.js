@@ -1291,12 +1291,9 @@ function errorScreen(text) {
 // Ein winziger Opazitäts-Wechsel zwingt es zum Neuzeichnen – nach jedem Spielschritt und alle 0,8 s im Spiel.
 let kickN = 0;
 function kickPaint() {
-  const v = (kickN++ % 2) ? '1' : '0.999';
-  const a = $('#app'); if (a) a.style.opacity = v;
-  const sh = $('#sheet'); if (sh) sh.style.opacity = v;
-  const d = $('#drawer'); if (d) d.style.opacity = v;
+  const v = `0 0 0 ${(kickN++ % 2) ? 0 : 0.01}px rgba(0,0,0,0)`;
+  for (const id of ['app', 'sheet', 'drawer']) { const e = document.getElementById(id); if (e) e.style.outline = v; }
 }
-setInterval(() => { if ((C.screen === 'game' || C.screen === 'lobby') && !document.hidden) kickPaint(); }, 800);
 function onState(s) {
   C.s = s;
   requestAnimationFrame(kickPaint); setTimeout(kickPaint, 120);
@@ -1377,7 +1374,7 @@ function renderLobby(s) {
     <div class="slots n${nSlots}">${Array.from({ length: nSlots }, (_, i) => slot(pl[i], i)).join('')}</div>
     <div class="card col">
       <div class="label">Wer spielt?</div>
-      <div class="seg rel3">${[['friends', '🎲 Normal', 'Für alle – ohne Romantik-Fragen'], ['love', '💘 Pärchen', 'Mehr „Wer würde eher?“ & lustige Antworten'], ['spicy', '🌶️ Spicy Pärchen', 'Versauter, aber im Rahmen 😜<br><b class="age">ab 30 Jahre</b>']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
+      <div class="seg rel3">${[['friends', '🎲 Normal', 'Für alle – ohne Romantik-Fragen'], ['love', '💘 Pärchen', 'Mehr „Wer würde eher?“ & lustige Antworten'], ['spicy', '🌶️ Spicy Pärchen', 'Richtig wilde Fragen 😈<br><b class="age">🔞 ab 30 Jahre</b>']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
       <div class="label">Kategorien</div>
       <div class="seg">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" class="${st.mode === k ? 'sel' : ''}" ${dis}>${m.i} ${m.n}<small>${m.d}</small></button>`).join('')}</div>
       <div class="chips">${chips}<button class="chip ${st.est !== false ? 'on' : ''}" data-est="1" style="--cc:#22d3ff" ${dis}>🎯 Schätzfragen</button></div>
@@ -1482,8 +1479,10 @@ function buildBoardDOM(s) {
     <div class="dicearea" id="dicearea"><div class="arena"></div></div>
     <div class="logoarea"><div class="centerlogo">KOPF<br>NUSS</div></div>
     ${[0, 1].map(i => `<div class="dthrow" id="dt${i}"><div class="dshadow"></div><div class="dicebox"><div class="dice" id="dice${i}">${diceFaces()}</div></div></div>`).join('')}
-    ${s.players.map((_, i) => `<div class="token" id="tk${i}"><div class="tshadow"></div><div class="stand"><div class="hopper"></div></div></div>`).join('')}
     <div class="finfo" id="finfo"><b></b><small></small></div>`;
+  let tl = $('#tokenlayer');
+  if (!tl) { tl = document.createElement('div'); tl.id = 'tokenlayer'; $('#bw').appendChild(tl); }
+  tl.innerHTML = s.players.map((_, i) => `<div class="token" id="tk${i}"><div class="tshadow"></div><div class="stand"><div class="hopper"></div></div></div>`).join('');
   board.onclick = e => {
     const f = e.target.closest('.field'); if (!f || !C.s) return;
     const st = C.s.stage, i = +f.dataset.i;
@@ -1581,8 +1580,10 @@ if (screen.orientation && screen.orientation.addEventListener) screen.orientatio
 function tokenXY(p, pos) {
   const f = $('#f' + pos), tk = $('#tk' + p); if (!f || !tk) return [0, 0];
   const here = C.s.players.map((pl, i) => ({ i, pos: C.anim[i] ? C.anim[i].cur : pl.pos })).filter(x => x.pos === pos).map(x => x.i);
-  let x = f.offsetLeft + f.offsetWidth / 2, y = f.offsetTop + f.offsetHeight * .62;
-  if (here.length > 1) { const k = here.indexOf(p), off = f.offsetWidth * (here.length > 2 ? .26 : .22); x += (k - (here.length - 1) / 2) * off * (here.length > 2 ? .9 : 2); y += (k % 2 ? 1 : -1) * off * .15; }
+  // Bildschirm-Position des (schräg gestellten) Feldes relativ zur Figuren-Ebene
+  const fr = f.getBoundingClientRect(), tl = $('#tokenlayer'), lr = tl ? tl.getBoundingClientRect() : { left: 0, top: 0 };
+  let x = fr.left - lr.left + fr.width / 2, y = fr.top - lr.top + fr.height * .72;
+  if (here.length > 1) { const k = here.indexOf(p), off = fr.width * (here.length > 2 ? .26 : .22); x += (k - (here.length - 1) / 2) * off * (here.length > 2 ? .9 : 2); y += (k % 2 ? 1 : -1) * off * .15; }
   return [x - tk.offsetWidth / 2, y - tk.offsetHeight];
 }
 function placeTokens(force) {
