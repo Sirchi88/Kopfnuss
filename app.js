@@ -1005,7 +1005,9 @@ document.addEventListener('visibilitychange', () => {
 // Deshalb nach jedem Verlassen eines Eingabefeldes und bei Viewport-Änderungen zurück auf 0 scrollen.
 const resetViewport = () => { if (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return; window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; };
 document.addEventListener('focusout', () => setTimeout(resetViewport, 60));
-if (window.visualViewport) { visualViewport.addEventListener('resize', () => setTimeout(resetViewport, 60)); visualViewport.addEventListener('scroll', () => setTimeout(resetViewport, 60)); }
+// Nur iPhone/iPad brauchen den Tastatur-Fix – auf Android würde er bei jeder Adressleisten-Bewegung die Seite springen lassen
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (window.visualViewport && IS_IOS) { visualViewport.addEventListener('resize', () => setTimeout(resetViewport, 60)); visualViewport.addEventListener('scroll', () => setTimeout(resetViewport, 60)); }
 window.addEventListener('scroll', () => { if (window.scrollY) resetViewport(); });
 
 // Kurze Vorschau mitten am Bildschirm, wenn ein Würfel- oder Spielfeld-Design gewählt wird
@@ -1546,17 +1548,24 @@ function sizeBoard() {
   if (C.s) placeDice(C.s.lastDice);
 }
 // Nach dem Drehen (quer → hochkant) misst iOS die Größe erst verspätet: mehrfach neu ausrichten
-function relayout() {
-  resetViewport();
-  const m = document.querySelector('meta[name=viewport]');
-  if (m) { const c = m.content; m.content = c + ',width=device-width'; m.content = c; }
+function relayout(rotated) {
+  if (rotated && IS_IOS) {
+    resetViewport();
+    const m = document.querySelector('meta[name=viewport]');
+    if (m) { const c = m.content; m.content = c + ',width=device-width'; m.content = c; }
+  }
   if (C.screen === 'game') sizeBoard();
 }
-let relayT = [];
-function relayoutSoon() { relayT.forEach(clearTimeout); relayT = [60, 250, 600, 1200].map(ms => setTimeout(relayout, ms)); }
+let relayT = [], lastW = innerWidth;
+// Nur bei echtem Drehen (Breite ändert sich) neu ausrichten – nicht wenn Android die Adressleiste ein-/ausfährt
+function relayoutSoon() {
+  const rotated = innerWidth !== lastW; lastW = innerWidth;
+  relayT.forEach(clearTimeout);
+  relayT = (rotated ? [60, 250, 600, 1200] : [120]).map(ms => setTimeout(() => relayout(rotated), ms));
+}
 window.addEventListener('resize', relayoutSoon);
-window.addEventListener('orientationchange', relayoutSoon);
-if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', relayoutSoon);
+window.addEventListener('orientationchange', () => { lastW = -1; relayoutSoon(); });
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => { lastW = -1; relayoutSoon(); });
 
 function tokenXY(p, pos) {
   const f = $('#f' + pos), tk = $('#tk' + p); if (!f || !tk) return [0, 0];
