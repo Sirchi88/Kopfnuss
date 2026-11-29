@@ -862,9 +862,6 @@ body[data-scr="lobby"] .blob,body[data-scr="home"] .blob{animation:none!importan
 /* Chat-Blase verdeckt keine Antworten: während ein Fenster offen ist, ausblenden (Nachrichten poppen trotzdem auf) */
 body.sheet-open .chatbtn{opacity:0;pointer-events:none;}
 body.sheet-open .chatpop{top:calc(var(--safe-top) + 8px);right:50%;transform:translateX(50%);}
-.opts.locked.np3 .opt,.opts.locked.np4 .opt{min-height:40px;padding:6px 10px;font-size:15px;}
-.opts.locked.np3 .opt .k,.opts.locked.np4 .opt .k{width:28px;height:28px;font-size:13px;}
-.opts.locked.np3,.opts.locked.np4{gap:6px;}
 #drawer .tbtn .what b{font-size:clamp(11px,3.5vw,15px);hyphens:auto;-webkit-hyphens:auto;}
 #drawer .tgrid.c3 .tbtn .what b{font-size:clamp(10.5px,3.3vw,13.5px);}
 .panel .btn.next{padding:11px 14px;font-size:16px;}
@@ -907,3 +904,29 @@ body.sheet-open .chatpop{top:calc(var(--safe-top) + 8px);right:50%;transform:tra
 .seg button .age{display:inline-block;margin-top:4px;padding:1px 7px;border-radius:999px;background:var(--red,#ff4d6d);color:#fff;font-size:10.5px;font-weight:900;}
 /* Wer am Handy „Bewegung reduzieren“ eingestellt hat, bekommt keine Wackel-Animationen */
 @media (prefers-reduced-motion: reduce){.fig.idle,.fig.idle .fhead,.screen,.logo span,.nut,.crown{animation:none!important;}}
+
+/* ---------- v10: HUD mit Namen & Führendem, Antworten bleiben gleich groß ---------- */
+.hud{min-height:44px;}
+.pchip{padding:5px 7px;gap:6px;}
+.pchip .pa{width:30px;height:30px;font-size:19px;}
+.pchip .pn{display:block!important;font-size:10px;color:#e8dcff;}
+.pchip .ps{font-size:16px;}
+.hud.n3 .pchip,.hud.n4 .pchip{flex-direction:column;align-items:stretch;gap:2px;padding:4px 4px 3px;}
+.hud.n3 .pchip .pa,.hud.n4 .pchip .pa{width:24px;height:24px;font-size:15px;}
+.hud.n3 .pchip .pinfo,.hud.n4 .pchip .pinfo{display:contents;}
+.hud.n3 .pchip,.hud.n4 .pchip{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:4px;align-items:center;}
+.hud.n3 .pchip .pa,.hud.n4 .pchip .pa{grid-row:1;grid-column:1;}
+.hud.n3 .pchip .ps,.hud.n4 .pchip .ps{grid-row:1;grid-column:2;font-size:14px;text-align:right;}
+.hud.n3 .pchip .pn,.hud.n4 .pchip .pn{grid-row:2;grid-column:1/-1;font-size:9px;text-align:center;line-height:1.1;}
+.hud.n3 .pchip .pcr,.hud.n4 .pchip .pcr{position:absolute;top:-7px;right:2px;font-size:9px;background:#0b0220;border-radius:6px;padding:0 3px;}
+/* Führender: gold umrandet */
+.pchip.lead{border-color:#ffd60a!important;box-shadow:0 3px 0 var(--ink),0 0 0 2px #ffd60a,0 0 12px rgba(255,214,10,.6);}
+.pchip.lead.active{box-shadow:0 3px 0 var(--ink),0 0 0 2px #ffd60a,0 0 16px var(--pc);}
+.pchip.lead::after{content:"👑";position:absolute;top:-9px;left:-5px;font-size:12px;}
+/* Antwortfelder bleiben nach dem Antippen exakt gleich groß */
+
+/* 3–4 Spieler: Emoji-Marken liegen rechts IN der Antwort – das Feld ändert seine Größe nicht */
+.opts.np3:not(.tf):not(.who2) .opt,.opts.np4:not(.tf):not(.who2) .opt{flex-wrap:nowrap;}
+.opts.np3:not(.tf):not(.who2) .opt .who,.opts.np4:not(.tf):not(.who2) .opt .who{position:absolute;right:6px;top:50%;transform:translateY(-50%);flex-basis:auto;flex-wrap:nowrap;gap:2px;margin:0;}
+.opts.np3 .opt .who .wb i,.opts.np4 .opt .who .wb i{width:24px;height:24px;font-size:14px;border-width:2px;}
+.opts.np3 .opt .who .wb small,.opts.np4 .opt .who .wb small{font-size:7.5px;max-width:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}

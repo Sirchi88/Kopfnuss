@@ -123,7 +123,7 @@ function buildBoard(cats, noEst, couple) {
   const catTotal = Math.min(slots.length - 7, Math.max(3 * k, 24));
   const per = cats.map((c, i) => Math.floor(catTotal / k) + (i < catTotal % k ? 1 : 0));
   const POOL = ['pair', 'mind', 'est', 'free', 'bluff', 'emoji', 'draw', 'surprise', 'blitz', 'luck'].concat(couple ? ['pair', 'pair', 'free', 'mind'] : []).filter(t => !(noEst && t === 'est')); // Pärchen-Modus: mehr „Wer würde eher?“ & Quatsch
-  const specs = n => { let a = couple ? ['pair', 'pair', 'free'] : []; while (a.length < n) a = a.concat(shuffle(POOL)); return a.slice(0, n).map(t => ({ t })); };
+  const specs = n => { let a = n >= 4 ? ['draw', 'free'].concat(couple ? ['pair', 'pair'] : []) : []; /* Kritzel-Kopf & Quatsch-Runde immer mindestens einmal */ while (a.length < n) a = a.concat(shuffle(POOL)); return a.slice(0, n).map(t => ({ t })); };
   const items = cats.flatMap((c, i) => Array.from({ length: per[i] }, () => ({ t: 'cat', c }))).concat(specs(slots.length - catTotal));
   const order = RING.filter(i => i !== 0).concat(SPOKES);
   const same = (a, b) => a && b && a.t === b.t && a.c === b.c;

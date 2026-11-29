@@ -326,8 +326,19 @@ function errorScreen(text) {
 }
 
 /* ---------------- Zustand rendern ---------------- */
+// iPhone-Fix: Manchmal zeichnet Safari nach Änderungen den Bildschirm nicht neu (erst beim Wischen/Minimieren).
+// Ein winziger Opazitäts-Wechsel zwingt es zum Neuzeichnen – nach jedem Spielschritt und alle 0,8 s im Spiel.
+let kickN = 0;
+function kickPaint() {
+  const v = (kickN++ % 2) ? '1' : '0.999';
+  const a = $('#app'); if (a) a.style.opacity = v;
+  const sh = $('#sheet'); if (sh) sh.style.opacity = v;
+  const d = $('#drawer'); if (d) d.style.opacity = v;
+}
+setInterval(() => { if ((C.screen === 'game' || C.screen === 'lobby') && !document.hidden) kickPaint(); }, 800);
 function onState(s) {
   C.s = s;
+  requestAnimationFrame(kickPaint); setTimeout(kickPaint, 120);
   applyLook(s.settings);
   if (s.toast && s.toast.id !== C.toastId) { C.toastId = s.toast.id; if (C.screen === 'game' || C.screen === 'lobby') toast(s.toast.text); }
   if (s.phase === 'lobby') renderLobby(s);
@@ -653,9 +664,10 @@ function updateHud(s) {
   const hud = $('#hud'); if (!hud) return;
   const old = {}; $$('.pchip', hud).forEach(c => old[c.dataset.i] = +c.dataset.score);
   hud.className = 'hud n' + s.players.length;
+  const top = Math.max(...s.players.map(p => p.score)), leads = top > 0 && s.players.filter(p => p.score === top).length < s.players.length;
   hud.innerHTML = order.map(i => {
     const pl = s.players[i], cr = crownCount(pl);
-    return `<div class="pchip ${s.turn === i && s.stage.type !== 'end' ? 'active' : ''} ${pl.connected ? '' : 'offline'}" data-i="${i}" data-score="${pl.score}" style="--pc:${pl.color}">
+    return `<div class="pchip ${s.turn === i && s.stage.type !== 'end' ? 'active' : ''} ${leads && pl.score === top ? 'lead' : ''} ${pl.connected ? '' : 'offline'}" data-i="${i}" data-score="${pl.score}" style="--pc:${pl.color}">
       <span class="pa">${esc(pl.head)}</span><span class="pinfo"><span class="pn">${esc(pl.name)}${i === C.me ? ' ·du' : ''}</span><span class="ps">${pl.score}</span></span>
       ${race ? `<span class="pcr">🏆${cr}/${VAULT_GOAL}</span>` : cr ? `<span class="pcr">👑${cr}</span>` : ''}</div>`;
   }).join('') + `<div class="round" id="round"><small>Runde</small><b>${s.totalTurns ? `${Math.min(Math.floor(s.turnNo / s.players.length) + 1, s.totalTurns / s.players.length)}/${s.totalTurns / s.players.length}` : `${Math.floor(s.turnNo / s.players.length) + 1}/∞`}</b>${s.final ? '<span class="fin">x2</span>' : ''}</div>`;
