@@ -6,8 +6,20 @@ const NP = () => C.s ? C.s.players.length : 2;
 const others = () => C.s.players.map((_, i) => i).filter(i => i !== C.me);
 
 function act(a) {
-  if (C.isHost) C.host && C.host.onAction(0, a);
-  else if (C.net) C.net.send({ t: 'act', a });
+  if (C.isHost) { C.host && C.host.onAction(0, a); return; }
+  if (!C.net) return;
+  C.net.send({ t: 'act', a });
+  // Gast: wichtige Aktionen wiederholen, falls sie unterwegs verloren gehen (Host ignoriert Doppelte)
+  if (['answer', 'next', 'roll', 'choose', 'comeback'].includes(a.type)) {
+    const sid = C.stageId; let n = 0;
+    const retry = () => {
+      if (!C.net || C.stageId !== sid || ++n > 4) return;
+      const st = C.s && C.s.stage;
+      if (a.type === 'answer' && st && st.answered && st.answered[C.me]) return;
+      C.net.send({ t: 'act', a }); setTimeout(retry, 1300);
+    };
+    setTimeout(retry, 1300);
+  }
 }
 function toast(text) {
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = text;
@@ -286,7 +298,12 @@ function joinGame(code, onFail) {
     },
     onMsg: m => {
       if (m.t === 'welcome') { if (m.pid && m.pid !== P.pid) return; welcomed = true; clearTimeout(failT); C.me = m.you; }
-      else if (m.t === 'state') { if (welcomed && !(C.rev && m.s.rev && m.s.rev < C.rev && m.s.rev > C.rev - 1e6 && m.s.code === (C.s && C.s.code))) { C.rev = m.s.rev; const i = m.s.players.findIndex(p => p.pid === P.pid); if (i >= 0) C.me = i; onState(m.s); } }
+      else if (m.t === 'state') {
+        if (!welcomed) return;
+        const old = C.rev && m.s.rev && m.s.rev <= C.rev && m.s.rev > C.rev - 1e6 && m.s.code === (C.s && C.s.code);
+        if (!old) { C.rev = m.s.rev; const i = m.s.players.findIndex(p => p.pid === P.pid); if (i >= 0) C.me = i; onState(m.s); }
+        t.send({ t: 'ack', rev: C.rev }); // Empfang bestätigen – sonst schickt der Host nach
+      }
       else if (m.t === 'full') { if (m.pid && m.pid !== P.pid) return; clearTimeout(failT); t.destroy(); C.net = null; if (welcomed) { errorScreen('Du wurdest aus der Lobby entfernt oder das Spiel ist voll.'); return; } onFail('Dieses Spiel ist schon voll (max. 4 Spieler) oder läuft bereits.'); }
     },
     onClose: () => { if (welcomed) banner('📡 Verbindung weg – verbinde neu …'); },
@@ -681,7 +698,7 @@ function renderGame(s) {
   updateHud(s);
   const st = s.stage;
   if (st.id !== C.stageId) {
-    C.stageId = st.id; C.t0 = performance.now() - Math.min(st.elapsed || 0, 4000); C.myAns = null;
+    C.stageId = st.id; C.t0 = performance.now() - Math.min(st.elapsed || 0, 2500); C.myAns = null;
     cancelAnimationFrame(C.raf);
     clearTargets();
     enterStage(st, s);

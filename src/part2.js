@@ -17,8 +17,20 @@ class HostGame {
     this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
   }
   get np() { return this.s.players.length; }
-  attach(transport) { this.t = transport; }
-  push() { this.s.rev = (this.s.rev || 0) + 1; const s = JSON.parse(JSON.stringify(this.s)); s.stage.elapsed = Date.now() - (this.stageT0 || Date.now()); this.t && this.t.send({ t: 'state', s }); onState(s); }
+  attach(transport) {
+    this.t = transport; this.acks = {};
+    // Zuverlässigkeit: Jeder Gast bestätigt den Spielstand (rev). Fehlt die Bestätigung, wird der aktuelle Stand automatisch nachgeschickt.
+    clearInterval(this.resendIv);
+    this.resendIv = setInterval(() => {
+      const t = this.t; if (!t || t.destroyed) { clearInterval(this.resendIv); return; }
+      const rev = this.s.rev || 0, now = Date.now();
+      if (now - (this.lastSend || 0) < 700) return;
+      const behind = this.s.players.some((p, k) => k > 0 && p.connected && p.pid !== 'bot' && (this.acks[p.pid] || 0) < rev);
+      if (behind) { this.lastSend = now; t.send({ t: 'state', s: this.payload() }); }
+    }, 400);
+  }
+  payload() { const s = JSON.parse(JSON.stringify(this.s)); s.stage.elapsed = Date.now() - (this.stageT0 || Date.now()); return s; }
+  push() { this.s.rev = (this.s.rev || 0) + 1; const s = this.payload(); this.lastSend = Date.now(); this.t && this.t.send({ t: 'state', s }); onState(s); }
   setStage(st) {
     this.s.stage = Object.assign({}, st, { id: ++this.sid }); this.stageT0 = Date.now();
     this.answers = new Array(this.np).fill(null); this.nexts = new Array(this.np).fill(false);
@@ -66,7 +78,8 @@ class HostGame {
       this.push(); this.check();
     } else if (m.t === 'alive-guest') {
       const i = this.idxOf(m.pid), g = this.s.players[i]; if (i > 0 && !g.connected) { g.connected = true; this.toast(`${g.name} ist wieder da!`); this.push(); this.check(); }
-    } else if (m.t === 'act') { const i = this.idxOf(m.pid); if (i > 0) this.onAction(i, m.a || {}); }
+    } else if (m.t === 'ack') { if (m.pid && (m.rev || 0) > (this.acks[m.pid] || 0)) this.acks[m.pid] = m.rev; }
+    else if (m.t === 'act') { const i = this.idxOf(m.pid); if (i > 0) this.onAction(i, m.a || {}); }
     else if (m.t === 'leave') this.onLeave(m.pid, true);
   }
   onLeave(pid, explicit) {
@@ -336,7 +349,7 @@ class HostGame {
     const base = { cat: q.cat || null, ft: o.ft || null, title: o.title || null, n: o.n || null, of: o.of || null, mover: o.mover ?? null, mult, vault: o.vault || null, keyFor: o.keyFor ?? null, keyNo: o.keyNo ?? null, durs };
     this.curQ = q;
     this.setStage(Object.assign({ type: 'q', q: pub, dur, answered: this.noAns() }, base));
-    await this.waitFor(this.all(() => this.answers), dur * 1000 + 1500);
+    await this.waitFor(this.all(() => this.answers), dur * 1000 + 3000);
     const A = this.answers.slice();
     const res = this.score(q, A, durs, mult);
     const talk = (q.kind === 'who' || q.kind === 'mind') ? this.pools.talk[rand(this.pools.talk.length)] : null;

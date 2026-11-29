@@ -296,7 +296,7 @@ class Relay {
     if (window.mqtt) for (const url of BROKERS) {
       let c;
       try { c = mqtt.connect(url, { clientId: 'kn_' + this.sid + '_' + this.clients.length, clean: true, keepalive: 20, reconnectPeriod: 1500, connectTimeout: 8000, protocolVersion: 4 }); } catch (e) { continue; }
-      c.on('connect', () => { c.subscribe([this.inT, this.base + '/a'], { qos: 0 }); this.onLink('up'); });
+      c.on('connect', () => { c.subscribe([this.inT, this.base + '/a'], { qos: 1 }); this.onLink('up'); });
       c.on('message', (t, buf) => { let m; try { m = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return; } this.handle(m, t.endsWith('/a')); });
       c.on('error', () => {}); c.on('offline', () => this.onLink('down'));
       this.clients.push(c);
@@ -334,7 +334,7 @@ class Relay {
   connected() { return this.clients.some(c => c.connected) || this.peerConns.some(c => c.open); }
   send(obj) {
     const m = { s: this.sid, i: this.sid + ':' + (++this.n), d: obj }, msg = JSON.stringify(m);
-    for (const c of this.clients) if (c.connected) { try { c.publish(this.outT, msg, { qos: 0 }); } catch (e) {} }
+    for (const c of this.clients) if (c.connected) { try { c.publish(this.outT, msg, { qos: 1 }); } catch (e) {} }
     for (const c of this.peerConns) if (c.open) { try { c.send(m); } catch (e) {} }
   }
   setAlive(on) { const msg = on ? JSON.stringify({ s: this.sid, at: Date.now() }) : ''; for (const c of this.clients) if (c.connected) { try { c.publish(this.base + '/a', msg, { qos: 1, retain: true }); } catch (e) {} } }

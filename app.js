@@ -296,7 +296,7 @@ class Relay {
     if (window.mqtt) for (const url of BROKERS) {
       let c;
       try { c = mqtt.connect(url, { clientId: 'kn_' + this.sid + '_' + this.clients.length, clean: true, keepalive: 20, reconnectPeriod: 1500, connectTimeout: 8000, protocolVersion: 4 }); } catch (e) { continue; }
-      c.on('connect', () => { c.subscribe([this.inT, this.base + '/a'], { qos: 0 }); this.onLink('up'); });
+      c.on('connect', () => { c.subscribe([this.inT, this.base + '/a'], { qos: 1 }); this.onLink('up'); });
       c.on('message', (t, buf) => { let m; try { m = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return; } this.handle(m, t.endsWith('/a')); });
       c.on('error', () => {}); c.on('offline', () => this.onLink('down'));
       this.clients.push(c);
@@ -334,7 +334,7 @@ class Relay {
   connected() { return this.clients.some(c => c.connected) || this.peerConns.some(c => c.open); }
   send(obj) {
     const m = { s: this.sid, i: this.sid + ':' + (++this.n), d: obj }, msg = JSON.stringify(m);
-    for (const c of this.clients) if (c.connected) { try { c.publish(this.outT, msg, { qos: 0 }); } catch (e) {} }
+    for (const c of this.clients) if (c.connected) { try { c.publish(this.outT, msg, { qos: 1 }); } catch (e) {} }
     for (const c of this.peerConns) if (c.open) { try { c.send(m); } catch (e) {} }
   }
   setAlive(on) { const msg = on ? JSON.stringify({ s: this.sid, at: Date.now() }) : ''; for (const c of this.clients) if (c.connected) { try { c.publish(this.base + '/a', msg, { qos: 1, retain: true }); } catch (e) {} } }
@@ -451,8 +451,20 @@ class HostGame {
     this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
   }
   get np() { return this.s.players.length; }
-  attach(transport) { this.t = transport; }
-  push() { this.s.rev = (this.s.rev || 0) + 1; const s = JSON.parse(JSON.stringify(this.s)); s.stage.elapsed = Date.now() - (this.stageT0 || Date.now()); this.t && this.t.send({ t: 'state', s }); onState(s); }
+  attach(transport) {
+    this.t = transport; this.acks = {};
+    // Zuverlässigkeit: Jeder Gast bestätigt den Spielstand (rev). Fehlt die Bestätigung, wird der aktuelle Stand automatisch nachgeschickt.
+    clearInterval(this.resendIv);
+    this.resendIv = setInterval(() => {
+      const t = this.t; if (!t || t.destroyed) { clearInterval(this.resendIv); return; }
+      const rev = this.s.rev || 0, now = Date.now();
+      if (now - (this.lastSend || 0) < 700) return;
+      const behind = this.s.players.some((p, k) => k > 0 && p.connected && p.pid !== 'bot' && (this.acks[p.pid] || 0) < rev);
+      if (behind) { this.lastSend = now; t.send({ t: 'state', s: this.payload() }); }
+    }, 400);
+  }
+  payload() { const s = JSON.parse(JSON.stringify(this.s)); s.stage.elapsed = Date.now() - (this.stageT0 || Date.now()); return s; }
+  push() { this.s.rev = (this.s.rev || 0) + 1; const s = this.payload(); this.lastSend = Date.now(); this.t && this.t.send({ t: 'state', s }); onState(s); }
   setStage(st) {
     this.s.stage = Object.assign({}, st, { id: ++this.sid }); this.stageT0 = Date.now();
     this.answers = new Array(this.np).fill(null); this.nexts = new Array(this.np).fill(false);
@@ -500,7 +512,8 @@ class HostGame {
       this.push(); this.check();
     } else if (m.t === 'alive-guest') {
       const i = this.idxOf(m.pid), g = this.s.players[i]; if (i > 0 && !g.connected) { g.connected = true; this.toast(`${g.name} ist wieder da!`); this.push(); this.check(); }
-    } else if (m.t === 'act') { const i = this.idxOf(m.pid); if (i > 0) this.onAction(i, m.a || {}); }
+    } else if (m.t === 'ack') { if (m.pid && (m.rev || 0) > (this.acks[m.pid] || 0)) this.acks[m.pid] = m.rev; }
+    else if (m.t === 'act') { const i = this.idxOf(m.pid); if (i > 0) this.onAction(i, m.a || {}); }
     else if (m.t === 'leave') this.onLeave(m.pid, true);
   }
   onLeave(pid, explicit) {
@@ -770,7 +783,7 @@ class HostGame {
     const base = { cat: q.cat || null, ft: o.ft || null, title: o.title || null, n: o.n || null, of: o.of || null, mover: o.mover ?? null, mult, vault: o.vault || null, keyFor: o.keyFor ?? null, keyNo: o.keyNo ?? null, durs };
     this.curQ = q;
     this.setStage(Object.assign({ type: 'q', q: pub, dur, answered: this.noAns() }, base));
-    await this.waitFor(this.all(() => this.answers), dur * 1000 + 1500);
+    await this.waitFor(this.all(() => this.answers), dur * 1000 + 3000);
     const A = this.answers.slice();
     const res = this.score(q, A, durs, mult);
     const talk = (q.kind === 'who' || q.kind === 'mind') ? this.pools.talk[rand(this.pools.talk.length)] : null;
@@ -941,8 +954,20 @@ const NP = () => C.s ? C.s.players.length : 2;
 const others = () => C.s.players.map((_, i) => i).filter(i => i !== C.me);
 
 function act(a) {
-  if (C.isHost) C.host && C.host.onAction(0, a);
-  else if (C.net) C.net.send({ t: 'act', a });
+  if (C.isHost) { C.host && C.host.onAction(0, a); return; }
+  if (!C.net) return;
+  C.net.send({ t: 'act', a });
+  // Gast: wichtige Aktionen wiederholen, falls sie unterwegs verloren gehen (Host ignoriert Doppelte)
+  if (['answer', 'next', 'roll', 'choose', 'comeback'].includes(a.type)) {
+    const sid = C.stageId; let n = 0;
+    const retry = () => {
+      if (!C.net || C.stageId !== sid || ++n > 4) return;
+      const st = C.s && C.s.stage;
+      if (a.type === 'answer' && st && st.answered && st.answered[C.me]) return;
+      C.net.send({ t: 'act', a }); setTimeout(retry, 1300);
+    };
+    setTimeout(retry, 1300);
+  }
 }
 function toast(text) {
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = text;
@@ -1221,7 +1246,12 @@ function joinGame(code, onFail) {
     },
     onMsg: m => {
       if (m.t === 'welcome') { if (m.pid && m.pid !== P.pid) return; welcomed = true; clearTimeout(failT); C.me = m.you; }
-      else if (m.t === 'state') { if (welcomed && !(C.rev && m.s.rev && m.s.rev < C.rev && m.s.rev > C.rev - 1e6 && m.s.code === (C.s && C.s.code))) { C.rev = m.s.rev; const i = m.s.players.findIndex(p => p.pid === P.pid); if (i >= 0) C.me = i; onState(m.s); } }
+      else if (m.t === 'state') {
+        if (!welcomed) return;
+        const old = C.rev && m.s.rev && m.s.rev <= C.rev && m.s.rev > C.rev - 1e6 && m.s.code === (C.s && C.s.code);
+        if (!old) { C.rev = m.s.rev; const i = m.s.players.findIndex(p => p.pid === P.pid); if (i >= 0) C.me = i; onState(m.s); }
+        t.send({ t: 'ack', rev: C.rev }); // Empfang bestätigen – sonst schickt der Host nach
+      }
       else if (m.t === 'full') { if (m.pid && m.pid !== P.pid) return; clearTimeout(failT); t.destroy(); C.net = null; if (welcomed) { errorScreen('Du wurdest aus der Lobby entfernt oder das Spiel ist voll.'); return; } onFail('Dieses Spiel ist schon voll (max. 4 Spieler) oder läuft bereits.'); }
     },
     onClose: () => { if (welcomed) banner('📡 Verbindung weg – verbinde neu …'); },
@@ -1616,7 +1646,7 @@ function renderGame(s) {
   updateHud(s);
   const st = s.stage;
   if (st.id !== C.stageId) {
-    C.stageId = st.id; C.t0 = performance.now() - Math.min(st.elapsed || 0, 4000); C.myAns = null;
+    C.stageId = st.id; C.t0 = performance.now() - Math.min(st.elapsed || 0, 2500); C.myAns = null;
     cancelAnimationFrame(C.raf);
     clearTargets();
     enterStage(st, s);
