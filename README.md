@@ -16,6 +16,9 @@ Ein schnelles, buntes Quiz-Brettspiel fürs Handy, inspiriert von Party-Quizspie
 
 **🎄 Weihnachts-Look:** Leichter Schneefall und Mütze fürs Hirn. Im Dezember automatisch an, unter ⚙️ Einstellungen abschaltbar.
 
+**🛠️ Admin – eigene Fragen:** Unter ⚙️ Einstellungen → Admin (Name & Passwort). Fragen werden auf dem Handy gespeichert und kommen dran, wenn dieses Handy das Spiel erstellt. Import/Export als Textdatei, eine Frage pro Zeile:
+`Sport | Frage | Richtig | Falsch | Falsch | Falsch` · `wer | … würde eher …?` · `quatsch | Aufgabe` · `kritzel | Begriff` · `gedanken | Frage über {X} | Frage an dich | A | B | C | D` · Spicy: `spicy-wer`, `spicy-quatsch`, `spicy-kritzel`, `spicy-gedanken`
+
 **Allein reinschnuppern:** Unter ⚙️ Einstellungen → „🤖 Solo gegen Computer“ spielst du gegen Robo. Solo-Spiele zählen nicht in die Statistik.
 
 **Ton:** Standardmäßig aus, einschalten unter ⚙️ Einstellungen.
@@ -66,7 +69,7 @@ Lasst den Bildschirm während des Spiels an. Der Host sollte die App nicht in de
 - **🃏 Bluffmeister:** Richtige Antwort finden = +150. Wer auf deinen Bluff reinfällt, verliert 50 – du bekommst +200.
 - **🎯 Schätzfragen:** In der Lobby an-/abwählbar. Abgewählt: keine Schätz-Felder, dafür ab und zu eine Schätzfrage in den Kategorien.
 
-**Kategorien** (12): 🌍 Rund um die Welt · 👗 Mode & Style · 🌿 Tiere & Garten · 🫀 Körper & Gesundheit · 🏎️ Sport & Motor · 📱 Social & Stars · 💡 Technik & Alltag · 📺 Trash-TV · 🤯 Woher weißt du das?! · 💃 Alles rund um die Frau · 🧔 Alles rund um den Mann · 🍝 Essen & Trinken
+**Kategorien** (12): 🌍 Rund um die Welt · 👗 Mode & Style · 🌿 Tiere & Garten · 🫀 Körper & Gesundheit · 🏎️ Sport & Motor · 🎬 Film, Musik & Stars · 💡 Technik & Alltag · 📺 Trash-TV · 🤯 Woher weißt du das?! · 💃 Alles rund um die Frau · 🧔 Alles rund um den Mann · 🍝 Essen & Trinken
 
 **Modi:**
 - **Alles muss rein:** alle Kategorien

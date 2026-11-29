@@ -137,6 +137,10 @@ class HostGame {
   }
   raceWon() { return isRace(this.s.settings) ? this.s.players.findIndex(p => crownCount(p) >= VAULT_GOAL) : -1; }
   async run(runId) {
+    // Countdown-Bildschirm: alle Figuren winken, 3 – 2 – 1 – Auf geht's!
+    this.setStage({ type: 'countdown' });
+    await sleep(4600);
+    if (runId !== this.runId) return;
     while (runId === this.runId) {
       const pl = this.s.players;
       if (this.s.winner != null || (this.s.totalTurns && this.s.turnNo >= this.s.totalTurns) || pl.some(p => crownCount(p) === this.s.cats.length)) break;
@@ -233,12 +237,12 @@ class HostGame {
       return { pub: { q: r[0], real: r[1] }, prompt: r[0], opts: fake => { const list = shuffle([{ t: r[1], k: 'real' }, { t: fake || 'Keine Ahnung 🤷', k: 'fake' }, { t: r[2], k: 'd' }, { t: r[3], k: 'd' }]); return { list: list.map(x => x.t), real: list.findIndex(x => x.k === 'real'), fake: list.findIndex(x => x.k === 'fake') }; } };
     }
     if (mode === 'emoji') {
-      const hotE = this.s.settings.relation === 'spicy' && Q.hot && Q.hot.emoji && Math.random() < .6, E = hotE ? Q.hot.emoji : Q.emoji;
+      const hotE = this.s.settings.relation === 'spicy' && Q.hot && Q.hot.emoji, E = hotE ? Q.hot.emoji : Q.emoji;
       const r = this.draw(hotE ? 'emojiH' : 'emoji', E), dec = shuffle(E.filter(x => x[1] === r[1] && x[0] !== r[0])).slice(0, 3).map(x => x[0]);
       return { pub: { term: r[0], type: r[1] }, prompt: r[1], opts: () => { const list = shuffle([r[0]].concat(dec)); return { list, real: list.indexOf(r[0]), fake: -1 }; } };
     }
     // Spicy: Kritzel-Kopf meist mit frechen Begriffen
-    const hotD = this.s.settings.relation === 'spicy' && Q.hot && Q.hot.draw && Math.random() < .65, D = hotD ? Q.hot.draw : Q.draw;
+    const hotD = this.s.settings.relation === 'spicy' && Q.hot && Q.hot.draw, D = hotD ? Q.hot.draw : Q.draw;
     const term = this.draw(hotD ? 'drawH' : 'drawT', D), dec = shuffle(D.filter(x => x !== term)).slice(0, 3);
     return { pub: { term }, prompt: '', opts: () => { const list = shuffle([term].concat(dec)); return { list, real: list.indexOf(term), fake: -1 }; } };
   }

@@ -27,7 +27,7 @@ const CATS = {
   natur:    { n: 'Tiere & Garten',         s: 'Natur',    i: '🌿', c: '#4ade80', d: 'Tiere, Pflanzen & alles im Garten' },
   koerper:  { n: 'Körper & Gesundheit',    s: 'Körper',   i: '🫀', c: '#ff4d6d', d: 'Organe, Knochen, Medizin & Gesundheit' },
   sport:    { n: 'Sport & Motor',          s: 'Sport',    i: '🏎️', c: '#ff9f1c', d: 'Fragen rund um Sport, Autos & Motorsport' },
-  social:   { n: 'Social & Stars',         s: 'Social',   i: '📱', c: '#b06cff', d: 'Social Media, YouTube, Musik & Promis' },
+  social:   { n: 'Film, Musik & Stars',    s: 'Film & Musik', i: '🎬', c: '#b06cff', d: 'Filme, Serien, Musik, Promis & Social Media' },
   technik:  { n: 'Technik & Alltag',       s: 'Technik',  i: '💡', c: '#ffd60a', d: 'Technik, Erfindungen, Haushalt & Alltag' },
   trash:    { n: 'Trash-TV',               s: 'Trash-TV', i: '📺', c: '#ff3df2', d: 'Dschungelcamp, Bachelor, Castingshows & Co.' },
   wtf:      { n: 'Woher weißt du das?!',   s: 'WTF?!',    i: '🤯', c: '#c6ff3d', d: 'Komplett verrückte Fakten & kuriose Fragen' },
@@ -160,8 +160,9 @@ const needText = n => n.w ? `${n.w} ${n.w === 1 ? 'Sieg' : 'Siege'}` : `${n.g} $
 const ROMANCE = /schatz|kuss|küss|knutsch|kuschel|sexy|nackt|strip|schlafzimmer|\bbett|hochzeit|heirat|löffelchen|verführ|flirt|zweisamkeit|\bdate|romant|massage|dessous|unterwäsche|jahrestag|partner|heizdecke|decke klaut|parfum, das|😏|heißest|ausziehen/i;
 function buildPools(rel) {
   const love = rel !== 'friends', hot = rel === 'spicy' && Q.hot, ok = x => love || !ROMANCE.test(JSON.stringify(x));
-  // Spicy: die versauten Fragen kommen doppelt in den Topf, damit sie häufiger dran sind
-  const H = k => hot ? Q.hot[k].concat(Q.hot[k]) : [];
+  // Spicy: ausnahmslos Ü18 – Gedankenleser, Quatsch, Wer würde eher & Gesprächsanstöße nur aus dem Spicy-Topf
+  if (hot) return { who: Q.hot.who.slice(), mind: Q.hot.mind.slice(), free: Q.hot.free.slice(), talk: Q.hot.talk.slice() };
+  const H = () => [];
   return {
     who: Q.who.filter(ok).concat(love ? Q.spicy.who : [], H('who')),
     mind: Q.mind.filter(ok).concat(love ? Q.spicy.mind : [], H('mind')),
@@ -239,7 +240,7 @@ function figureHTML(p, cls = '') {
        <path d="M12 21 Q30 12 48 21 L45 51 Q30 55 15 51 Z" fill="var(--pc)" ${O}/>
        <path d="M30 15 Q40 16 48 21 L45 51 Q38 54 30 54 Z" fill="rgba(0,0,0,.2)"/>
        <ellipse cx="20" cy="29" rx="3.5" ry="8" fill="rgba(255,255,255,.35)"/>`;
-  const aura = p.aura ? `<div class="aura">${[0, 1, 2, 3].map(i => `<i style="--a:${i * 90}deg">${esc(p.aura)}</i>`).join('')}</div>` : '';
+  const aura = ''; /* Effekte entfernt */
   return `<div class="fig ${cls}" style="--pc:${p.color}">${aura}<svg class="fbody" viewBox="0 0 60 74">${body}</svg><div class="fhead">${esc(p.head)}${p.glasses ? `<span class="fglasses">${esc(p.glasses)}</span>` : ''}${p.hat ? `<span class="fhat">${esc(p.hat)}</span>` : ''}</div></div>`;
 }
 

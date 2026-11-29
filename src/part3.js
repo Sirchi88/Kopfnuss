@@ -112,7 +112,7 @@ function leaveGame() {
 }
 
 /* ---------------- Screens ---------------- */
-function setScreen(name, html) { C.screen = name; chatShow(name === 'lobby' || name === 'game'); app.innerHTML = `<section class="screen ${name}">${html}</section>`; return app.firstElementChild; }
+function setScreen(name, html) { if (name !== 'game' && typeof endCountdown === 'function') endCountdown(); C.screen = name; chatShow(name === 'lobby' || name === 'game'); app.innerHTML = `<section class="screen ${name}">${html}</section>`; return app.firstElementChild; }
 const logoHTML = (cls = '') => `<div class="logo ${cls}">${'KOPFNUSS'.split('').map((l, i) => `<span style="animation-delay:${i * 60}ms">${l}</span>`).join('')}</div>`;
 
 function showSplash() {
@@ -174,8 +174,10 @@ function showPrefs() {
     ${row('xmas', '🎄 Weihnachts-Look', 'Leichter Schneefall im Hintergrund & Mütze fürs Hirn')}
     <div class="prefrow"><div><b>🔊 Ton</b><small>Sounds & Effekte im Spiel</small></div><button class="toggle ${Sound.on ? 'on' : ''}" id="sndT"><i></i></button></div>
     <button class="btn ghost" id="solo" style="margin-top:14px">🤖 Solo gegen Computer</button>
+    <button class="btn ghost" id="admin" style="margin-top:8px">🛠️ Admin – eigene Fragen</button>
     <button class="btn" id="okP" style="margin-top:10px">Fertig</button>`, '#22d3ff');
   $('#sndT', panel).onclick = e => { Sound.on = !Sound.on; store.set('kn_sound2', Sound.on); e.currentTarget.classList.toggle('on', Sound.on); if (Sound.on) { Sound.init(); Sound.click(); } };
+  $('#admin', panel).onclick = () => showAdmin();
   $('#solo', panel).onclick = () => { closeSheet(); if (!P.name) { showCreator(true); return; } startBot(); };
   $$('.toggle', panel).forEach(b => b.onclick = () => { const k = b.dataset.k; PREFS[k] = !PREFS[k]; store.set('kn_prefs', PREFS); b.classList.toggle('on', PREFS[k]); Sound.click(); if (k === 'xmas') applyXmas(); });
   $('#closeP').onclick = $('#okP').onclick = () => { Sound.click(); closeSheet(); };
@@ -195,7 +197,7 @@ function showCreator(nameMissing, after) {
       <div class="row"><input class="input" id="own" maxlength="8" placeholder="… oder eigenes Emoji tippen 😏" style="font-size:16px"><button class="btn small" id="ownok">OK</button></div>
       <div class="label">Farbe</div>
       <div class="colors">${COLORS.map(c => `<button class="color ${c === P.color ? 'sel' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>
-      ${[['hat', '🎩 Hüte & Kopfschmuck'], ['glasses', '👓 Brillen'], ['aura', '✨ Effekte']].map(([k, l]) => `<div class="label">${l} <span class="muted" style="letter-spacing:0">– durch Spiele & Siege freischalten</span></div>
+      ${[['hat', '🎩 Hüte & Kopfschmuck'], ['glasses', '👓 Brillen']].map(([k, l]) => `<div class="label">${l} <span class="muted" style="letter-spacing:0">– durch Spiele & Siege freischalten</span></div>
       <div class="accs">${ACC[k].map(it => { const ok = isUnlocked(it); return `<button class="acc ${(P[k] || '') === it.v ? 'sel' : ''} ${ok ? '' : 'locked'}" data-k="${k}" data-v="${it.v}" ${ok ? '' : 'disabled'}>${it.v || '🚫'}${ok ? '' : `<small>🔒 ${needText(it.need)}</small>`}</button>`; }).join('')}</div>`).join('')}
     </div>
     <button class="btn pink" id="done" style="margin:14px 0 6px">Fertig ✓</button>`);
@@ -218,6 +220,127 @@ function showCreator(nameMissing, after) {
   $$('.acc', el).forEach(b => b.onclick = () => { Sound.click(); const k = b.dataset.k; P[k] = b.dataset.v; saveProfile(); $$(`.acc[data-k="${k}"]`, el).forEach(x => x.classList.toggle('sel', x === b)); redraw(); });
   const done = () => { if (!P.name) { name.focus(); name.style.boxShadow = '0 0 0 4px var(--pink)'; vibrate(80); return; } name.blur(); Sound.ok(); P.made = true; saveProfile(); after ? after() : showHome(); };
   $('#done', el).onclick = done; $('#back', el).onclick = () => { Sound.click(); name.blur(); if (!P.name) { done(); return; } after ? after() : showHome(); };
+}
+
+
+/* ---------- Admin: eigene Fragen anlegen, importieren & exportieren ---------- */
+// Gespeichert auf diesem Gerät. Fragen kommen ins Spiel, wenn DIESES Gerät das Spiel erstellt (der Host zieht die Fragen).
+const ADM_TYPES = {
+  mc: 'Wissensfrage (Kategorie)', who: '💘 Wer würde eher?', free: '🤪 Quatsch-Aufgabe', mind: '🧠 Gedankenleser', draw: '✏️ Kritzel-Begriff',
+  hwho: '🌶️ Spicy: Wer würde eher?', hfree: '🌶️ Spicy: Quatsch', hmind: '🌶️ Spicy: Gedankenleser', hdraw: '🌶️ Spicy: Kritzel',
+};
+const ADM_PREFIX = { wer: 'who', quatsch: 'free', gedanken: 'mind', kritzel: 'draw', 'spicy-wer': 'hwho', 'spicy-quatsch': 'hfree', 'spicy-gedanken': 'hmind', 'spicy-kritzel': 'hdraw' };
+let QBASE = null;
+function customList() { return store.get('kn_custom', []); }
+function applyCustom() {
+  if (!QBASE) {
+    QBASE = { mc: {}, who: Q.who.slice(), free: Q.free.slice(), mind: Q.mind.slice(), draw: Q.draw.slice(), hot: Q.hot ? { who: Q.hot.who.slice(), free: Q.hot.free.slice(), mind: Q.hot.mind.slice(), draw: (Q.hot.draw || []).slice() } : null };
+    for (const k in Q.mc) QBASE.mc[k] = Q.mc[k].slice();
+  }
+  for (const k in QBASE.mc) Q.mc[k] = QBASE.mc[k].slice();
+  Q.who = QBASE.who.slice(); Q.free = QBASE.free.slice(); Q.mind = QBASE.mind.slice(); Q.draw = QBASE.draw.slice();
+  if (QBASE.hot) for (const k of ['who', 'free', 'mind', 'draw']) Q.hot[k] = QBASE.hot[k].slice();
+  for (const e of customList()) {
+    try {
+      if (e.t === 'mc' && CATS[e.c]) (Q.mc[e.c] = Q.mc[e.c] || []).push([e.q, e.a].concat(e.w));
+      else if (e.t === 'who') Q.who.push('… ' + e.x.replace(/^…\s*/, ''));
+      else if (e.t === 'free') Q.free.push(e.x);
+      else if (e.t === 'mind') Q.mind.push([e.x, e.self, e.o]);
+      else if (e.t === 'draw') Q.draw.push(e.x);
+      else if (Q.hot && e.t === 'hwho') Q.hot.who.push('… ' + e.x.replace(/^…\s*/, ''));
+      else if (Q.hot && e.t === 'hfree') Q.hot.free.push(e.x);
+      else if (Q.hot && e.t === 'hmind') Q.hot.mind.push([e.x, e.self, e.o]);
+      else if (Q.hot && e.t === 'hdraw') Q.hot.draw.push(e.x);
+    } catch (err) {}
+  }
+}
+function catFromName(n) { n = String(n || '').trim().toLowerCase(); return Object.keys(CATS).find(k => k === n || CATS[k].s.toLowerCase() === n || CATS[k].n.toLowerCase() === n) || null; }
+function entryToLine(e) {
+  const pre = Object.keys(ADM_PREFIX).find(k => ADM_PREFIX[k] === e.t);
+  if (e.t === 'mc') return [CATS[e.c] ? CATS[e.c].s : e.c, e.q, e.a].concat(e.w).join(' | ');
+  if (e.t === 'mind' || e.t === 'hmind') return [pre, e.x, e.self].concat(e.o).join(' | ');
+  return [pre, e.x].join(' | ');
+}
+function parseLines(txt) {
+  const out = [], bad = [];
+  String(txt || '').split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim(); if (!line || line.startsWith('#')) return;
+    const p = line.split('|').map(x => x.trim()), head = p[0].toLowerCase(), t = ADM_PREFIX[head];
+    if (t === 'mind' || t === 'hmind') { if (p.length >= 7 && p[1] && p[2]) out.push({ t, x: p[1], self: p[2], o: p.slice(3, 7) }); else bad.push(i + 1); return; }
+    if (t) { if (p[1]) out.push({ t, x: p[1] }); else bad.push(i + 1); return; }
+    const c = catFromName(p[0]);
+    if (c && p.length >= 6 && p.slice(1, 6).every(Boolean)) out.push({ t: 'mc', c, q: p[1], a: p[2], w: p.slice(3, 6) }); else bad.push(i + 1);
+  });
+  return { out, bad };
+}
+function addCustom(list) { const cur = customList(); store.set('kn_custom', cur.concat(list)); applyCustom(); }
+function showAdmin() {
+  Sound.click();
+  if (!store.get('kn_admin', false)) {
+    const panel = openSheet(`<div class="qhead"><span class="pill" style="--cc:var(--yellow)">🛠️ Admin-Login</span><div class="spacer"></div><button class="iconbtn" id="admX">✕</button></div>
+      <input class="input" id="admN" placeholder="Name" autocomplete="off" style="margin-top:10px"><input class="input" id="admP" type="password" inputmode="numeric" placeholder="Passwort" style="margin-top:8px">
+      <p class="center" id="admM" style="color:var(--pink);font-weight:800;min-height:20px"></p><button class="btn" id="admGo">Anmelden</button>`, '#ffd60a');
+    $('#admX', panel).onclick = () => { closeSheet(); resetViewport(); };
+    $('#admGo', panel).onclick = () => {
+      const n = $('#admN', panel).value.trim().toLowerCase(), pw = $('#admP', panel).value.trim();
+      if (n === 'dani' && pw === '8989') { store.set('kn_admin', true); $('#admP', panel).blur(); setTimeout(resetViewport, 120); showAdmin(); }
+      else { $('#admM', panel).textContent = 'Name oder Passwort falsch'; vibrate(80); }
+    };
+    return;
+  }
+  const list = customList(), counts = {};
+  list.forEach(e => counts[e.t] = (counts[e.t] || 0) + 1);
+  const panel = openSheet(`<div class="admin">
+    <div class="qhead"><span class="pill" style="--cc:var(--yellow)">🛠️ Eigene Fragen</span><div class="spacer"></div><button class="iconbtn" id="admX">✕</button></div>
+    <p class="muted" style="font-size:12.5px;font-weight:700;margin:6px 0">Gespeichert auf diesem Handy. Sie kommen dran, wenn <b>dieses Handy das Spiel erstellt</b>. Insgesamt: <b>${list.length}</b></p>
+    <div class="label">Neue Frage</div>
+    <select class="input" id="admT">${Object.entries(ADM_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <div id="admF"></div>
+    <button class="btn lime" id="admAdd" style="margin-top:8px">➕ Hinzufügen</button>
+    <p class="center" id="admMsg" style="font-weight:800;min-height:18px;margin:6px 0"></p>
+    <div class="label">Textdatei einspielen</div>
+    <small class="muted" style="font-weight:700;font-size:11.5px;line-height:1.4;display:block">Eine Frage pro Zeile, Teile mit „|“ trennen:<br>
+      <code>Sport | Frage | Richtig | Falsch | Falsch | Falsch</code><br>
+      <code>wer | … würde eher …?</code> · <code>quatsch | Aufgabe</code> · <code>kritzel | Begriff</code><br>
+      <code>gedanken | Frage über {X} | Frage an dich | A | B | C | D</code><br>
+      Spicy: <code>spicy-wer</code>, <code>spicy-quatsch</code>, <code>spicy-kritzel</code>, <code>spicy-gedanken</code> · Zeilen mit # werden ignoriert</small>
+    <textarea class="input" id="admImp" rows="4" placeholder="Hier Text einfügen …" style="margin-top:6px;font-size:14px"></textarea>
+    <div class="invrow"><button class="btn small" id="admDoImp">📥 Text übernehmen</button><label class="btn small ghost" style="cursor:pointer">📄 Datei wählen<input type="file" id="admFile" accept=".txt,text/plain" hidden></label></div>
+    <div class="label">Meine Fragen (${list.length})</div>
+    <div class="invrow"><button class="btn small" id="admExp">📤 Als Textdatei sichern</button><button class="btn small ghost" id="admOut">Abmelden</button></div>
+    <div class="admlist">${list.slice().reverse().slice(0, 60).map((e, ri) => `<div class="admrow"><span>${esc(ADM_TYPES[e.t] ? ADM_TYPES[e.t].split(' ')[0] : '')} ${esc(e.q || e.x)}</span><button data-del="${list.length - 1 - ri}">✕</button></div>`).join('') || '<p class="muted center">Noch keine eigenen Fragen.</p>'}</div>
+  </div>`, '#ffd60a');
+  const form = () => {
+    const t = $('#admT', panel).value, F = $('#admF', panel);
+    if (t === 'mc') F.innerHTML = `<select class="input" id="fC">${CAT_KEYS.map(k => `<option value="${k}">${CATS[k].i} ${CATS[k].n}</option>`).join('')}</select>
+      <input class="input" id="fQ" placeholder="Frage"><input class="input" id="fA" placeholder="✅ Richtige Antwort"><input class="input" id="fW1" placeholder="❌ Falsche Antwort 1"><input class="input" id="fW2" placeholder="❌ Falsche Antwort 2"><input class="input" id="fW3" placeholder="❌ Falsche Antwort 3">`;
+    else if (t === 'mind' || t === 'hmind') F.innerHTML = `<input class="input" id="fQ" placeholder="Frage über die Person, z. B. Was isst {X} am liebsten?"><input class="input" id="fS" placeholder="Frage an die Person selbst, z. B. Was isst du am liebsten?">
+      <input class="input" id="fO1" placeholder="Antwort A"><input class="input" id="fO2" placeholder="Antwort B"><input class="input" id="fO3" placeholder="Antwort C"><input class="input" id="fO4" placeholder="Antwort D">`;
+    else F.innerHTML = `<input class="input" id="fQ" placeholder="${t.endsWith('who') ? '… würde eher …?' : t.endsWith('draw') ? 'Begriff zum Zeichnen' : 'Aufgabe – {P} = Name des Mitspielers'}">`;
+  };
+  form(); $('#admT', panel).onchange = form;
+  const msg = (t, ok) => { const m = $('#admMsg', panel); m.textContent = t; m.style.color = ok ? 'var(--lime)' : 'var(--pink)'; };
+  const v = id => { const e = $('#' + id, panel); return e ? e.value.trim() : ''; };
+  $('#admAdd', panel).onclick = () => {
+    const t = $('#admT', panel).value; let e = null;
+    if (t === 'mc') { if (v('fQ') && v('fA') && v('fW1') && v('fW2') && v('fW3')) e = { t, c: v('fC'), q: v('fQ'), a: v('fA'), w: [v('fW1'), v('fW2'), v('fW3')] }; }
+    else if (t === 'mind' || t === 'hmind') { if (v('fQ') && v('fS') && v('fO1') && v('fO2') && v('fO3') && v('fO4')) e = { t, x: v('fQ'), self: v('fS'), o: [v('fO1'), v('fO2'), v('fO3'), v('fO4')] }; }
+    else if (v('fQ')) e = { t, x: v('fQ') };
+    if (!e) { msg('Bitte alle Felder ausfüllen', false); vibrate(60); return; }
+    addCustom([e]); Sound.ok(); document.activeElement && document.activeElement.blur(); setTimeout(() => { resetViewport(); showAdmin(); }, 150);
+  };
+  const imp = txt => { const { out, bad } = parseLines(txt); if (out.length) addCustom(out); msg(`${out.length} übernommen${bad.length ? ` · ${bad.length} Zeile(n) unklar (z. B. Zeile ${bad[0]})` : ''}`, out.length > 0); if (out.length) setTimeout(showAdmin, 1600); };
+  $('#admDoImp', panel).onclick = () => { $('#admImp', panel).blur(); setTimeout(resetViewport, 120); imp($('#admImp', panel).value); };
+  $('#admFile', panel).onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => imp(r.result); r.readAsText(f); };
+  $('#admExp', panel).onclick = () => {
+    const txt = '# KOPFNUSS – eigene Fragen\n' + customList().map(entryToLine).join('\n') + '\n';
+    const blob = new Blob([txt], { type: 'text/plain' }), file = new File([blob], 'kopfnuss-fragen.txt', { type: 'text/plain' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'KOPFNUSS-Fragen' }).catch(() => {}); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'kopfnuss-fragen.txt'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  };
+  $('#admOut', panel).onclick = () => { store.set('kn_admin', false); closeSheet(); };
+  $$('[data-del]', panel).forEach(b => b.onclick = () => { if (!confirm('Diese Frage löschen?')) return; const l = customList(); l.splice(+b.dataset.del, 1); store.set('kn_custom', l); applyCustom(); showAdmin(); });
+  $('#admX', panel).onclick = () => { closeSheet(); resetViewport(); };
 }
 
 function showRules() {
@@ -754,10 +877,12 @@ function choose(i) {
 }
 
 function enterStage(st, s) {
+  if (st.type !== 'countdown') endCountdown();
   const mine = st.p === C.me;
   const fin = $('#finale'); if (fin && st.type !== 'end') fin.remove();
   C.chose = false;
   switch (st.type) {
+    case 'countdown': renderCountdown(st, s); break;
     case 'roll': {
       closeSheet();
       setStatus(mine ? '🎲🎲 Du bist dran – würfle!' : `${nameOf(st.p)} ist dran …`);
@@ -879,6 +1004,31 @@ function renderIntro(st) {
     <p>${esc(st.sub || '')}</p></div>`, color);
   st.vaultIntro ? Sound.whoosh() : Sound.tone(880, .15, 'triangle', .06);
   vibrate(30);
+}
+/* ---------- Countdown vor dem Spiel ---------- */
+const REL_N = { friends: '🎲 Normal', love: '💘 Pärchen', spicy: '🌶️ Spicy Pärchen' };
+function renderCountdown(st, s) {
+  closeSheet(); setAction(''); setStatus('');
+  const set = s.settings, len = isUltimate(set) ? '♾️ Ultimate – bis einer 3 Tresore hat' : `${set.turns} Runden`;
+  const win = isUltimate(set) ? '' : isRace(set) ? ' · 🔐 Tresor-Rennen' : ' · 🏆 Punkte-Sieg';
+  let el = $('#cdown'); if (el) el.remove();
+  el = document.createElement('div'); el.id = 'cdown'; el.className = 'cdown';
+  el.innerHTML = `<div class="cd-rays"></div>
+    <div class="cd-info"><div class="cd-mode">${REL_N[set.relation || 'love'] || ''} · ${esc((MODES[set.mode] || {}).n || '')}</div><div class="cd-len">${esc(len)}${win}</div></div>
+    <div class="cd-figs n${s.players.length}">${s.players.map((p, i) => `<div class="cd-fig" style="--pc:${p.color};animation-delay:${i * 120}ms"><span class="cd-hand">👋</span>${figureHTML(p, 'wave')}<b>${esc(p.name)}</b></div>`).join('')}</div>
+    <div class="cd-num" id="cdnum"></div>`;
+  document.body.appendChild(el);
+  const t0 = performance.now() - Math.min(st.elapsed || 0, 1500), steps = [['3', 900], ['2', 1900], ['1', 2900], ["Auf geht's!", 3900]];
+  C.cdT = steps.map(([txt, at]) => setTimeout(() => {
+    const n = $('#cdnum'); if (!n) return;
+    n.textContent = txt; n.classList.toggle('go', txt.length > 1); n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+    txt.length > 1 ? Sound.fanfare() : Sound.countdown(+txt); vibrate(txt.length > 1 ? [40, 30, 80] : 25);
+  }, Math.max(0, at - (performance.now() - t0))));
+}
+function endCountdown() {
+  (C.cdT || []).forEach(clearTimeout); C.cdT = null;
+  const el = $('#cdown'); if (!el || el.classList.contains('out')) return;
+  el.classList.add('out'); setTimeout(() => el.remove(), 650);
 }
 function renderKeyGot(st, s) {
   const c = CATS[st.cat], mine = st.p === C.me;
@@ -1292,6 +1442,7 @@ document.documentElement.style.setProperty('--tilt', TILT + 'deg');
 document.body.insertAdjacentHTML('beforeend', '<div class="desk-hint">📱 KOPFNUSS ist fürs Handy gemacht – am besten dort öffnen.</div>');
 window.addEventListener('beforeunload', e => { if (C.screen === 'game' && C.s && C.s.stage.type !== 'end') { e.preventDefault(); e.returnValue = ''; } });
 applyLook(null);
+applyCustom();
 applyXmas();
 showSplash();
 window.__KN = { C, startHost, joinGame, showHome, P, PREFS, saveProfile, buildBoard };
