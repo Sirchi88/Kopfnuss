@@ -900,3 +900,8 @@ body.sheet-open .chatpop{top:calc(var(--safe-top) + 8px);right:50%;transform:tra
 .hud .round{background:#0b0220;}
 .ps.bump{animation:psBump .6s;}
 @keyframes psBump{0%{color:#a3ff3c;}100%{color:inherit;}}
+
+.seg.rel3{grid-template-columns:repeat(3,minmax(0,1fr));}
+.seg.rel3 button{padding-left:6px;padding-right:6px;}
+.seg.rel3 button small{font-size:10.5px;}
+.seg button .age{display:inline-block;margin-top:4px;padding:1px 7px;border-radius:999px;background:var(--red,#ff4d6d);color:#fff;font-size:10.5px;font-weight:900;}

@@ -158,12 +158,14 @@ const isUnlocked = it => { const u = unlockState(), n = it.need || {}; return u.
 const needText = n => n.w ? `${n.w} ${n.w === 1 ? 'Sieg' : 'Siege'}` : `${n.g} ${n.g === 1 ? 'Spiel' : 'Spiele'}`;
 const ROMANCE = /schatz|kuss|küss|knutsch|kuschel|sexy|nackt|strip|schlafzimmer|\bbett|hochzeit|heirat|löffelchen|verführ|flirt|zweisamkeit|\bdate|romant|massage|dessous|unterwäsche|jahrestag|partner|heizdecke|decke klaut|parfum, das|😏|heißest|ausziehen/i;
 function buildPools(rel) {
-  const love = rel !== 'friends', ok = x => love || !ROMANCE.test(JSON.stringify(x));
+  const love = rel !== 'friends', hot = rel === 'spicy' && Q.hot, ok = x => love || !ROMANCE.test(JSON.stringify(x));
+  // Spicy: die versauten Fragen kommen doppelt in den Topf, damit sie häufiger dran sind
+  const H = k => hot ? Q.hot[k].concat(Q.hot[k]) : [];
   return {
-    who: Q.who.filter(ok).concat(love ? Q.spicy.who : []),
-    mind: Q.mind.filter(ok).concat(love ? Q.spicy.mind : []),
-    free: Q.free.filter(ok).concat(love ? Q.spicy.free : []),
-    talk: Q.talk.concat(love ? Q.talkLove : []),
+    who: Q.who.filter(ok).concat(love ? Q.spicy.who : [], H('who')),
+    mind: Q.mind.filter(ok).concat(love ? Q.spicy.mind : [], H('mind')),
+    free: Q.free.filter(ok).concat(love ? Q.spicy.free : [], H('free')),
+    talk: Q.talk.concat(love ? Q.talkLove : [], hot ? Q.hot.talk : []),
   };
 }
 const BOT_BLUFFS = ['Wegen einer alten Tradition aus Bayern', 'Das hat die NASA so entschieden', 'Weil es im Mittelalter Pflicht war', 'Durch einen Unfall in einer Käsefabrik', 'Wegen der Mondphasen', 'Das war ein Marketing-Trick'];
@@ -1362,7 +1364,7 @@ function renderLobby(s) {
     <div class="slots n${nSlots}">${Array.from({ length: nSlots }, (_, i) => slot(pl[i], i)).join('')}</div>
     <div class="card col">
       <div class="label">Wer spielt?</div>
-      <div class="seg two">${[['friends', '🎲 Normal', 'Für alle – ohne Romantik-Fragen'], ['love', '💘 Pärchen', 'Mehr „Wer würde eher?“, freche Fragen & lustige Antworten']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
+      <div class="seg rel3">${[['friends', '🎲 Normal', 'Für alle – ohne Romantik-Fragen'], ['love', '💘 Pärchen', 'Mehr „Wer würde eher?“ & lustige Antworten'], ['spicy', '🌶️ Spicy Pärchen', 'Versauter, aber im Rahmen 😜<br><b class="age">ab 30 Jahre</b>']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
       <div class="label">Kategorien</div>
       <div class="seg">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" class="${st.mode === k ? 'sel' : ''}" ${dis}>${m.i} ${m.n}<small>${m.d}</small></button>`).join('')}</div>
       <div class="chips">${chips}<button class="chip ${st.est !== false ? 'on' : ''}" data-est="1" style="--cc:#22d3ff" ${dis}>🎯 Schätzfragen</button></div>

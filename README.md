@@ -52,6 +52,7 @@ Lasst den Bildschirm während des Spiels an. Der Host sollte die App nicht in de
   - Serien-Bonus bei Übereinstimmungen
   - Handicap: Wer führt, hat weniger Zeit
   - Comeback-Risikorunde ab 400 Punkten Rückstand
+- **🌶️ Spicy Pärchen (ab 30 Jahre):** Wie Pärchen, plus versautere – aber nicht derbe – Fragen rund ums Schlafzimmer.
 - **Normal / Pärchen:** Normal ist für alle und ohne Romantik-Fragen. Pärchen bringt mehr „Wer würde eher?“- und Quatsch-Felder aufs Brett sowie extra freche Pärchenfragen.
 - **Freischalten:** Hüte, Brillen und Effekte für deine Figur gibt es durch gespielte Spiele und Siege.
 - **Statistik:** Auf der Startseite stehen deine Bilanz, Trefferquote, Stärken pro Kategorie und das Duell-Ergebnis gegen deinen Schatz.

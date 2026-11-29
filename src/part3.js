@@ -403,7 +403,7 @@ function renderLobby(s) {
     <div class="slots n${nSlots}">${Array.from({ length: nSlots }, (_, i) => slot(pl[i], i)).join('')}</div>
     <div class="card col">
       <div class="label">Wer spielt?</div>
-      <div class="seg two">${[['friends', '🎲 Normal', 'Für alle – ohne Romantik-Fragen'], ['love', '💘 Pärchen', 'Mehr „Wer würde eher?“, freche Fragen & lustige Antworten']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
+      <div class="seg rel3">${[['friends', '🎲 Normal', 'Für alle – ohne Romantik-Fragen'], ['love', '💘 Pärchen', 'Mehr „Wer würde eher?“ & lustige Antworten'], ['spicy', '🌶️ Spicy Pärchen', 'Versauter, aber im Rahmen 😜<br><b class="age">ab 30 Jahre</b>']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
       <div class="label">Kategorien</div>
       <div class="seg">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" class="${st.mode === k ? 'sel' : ''}" ${dis}>${m.i} ${m.n}<small>${m.d}</small></button>`).join('')}</div>
       <div class="chips">${chips}<button class="chip ${st.est !== false ? 'on' : ''}" data-est="1" style="--cc:#22d3ff" ${dis}>🎯 Schätzfragen</button></div>
