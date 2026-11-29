@@ -115,7 +115,8 @@ function shortestPath(a, b) {
 const isUltimate = st => !!st && +st.turns === 0;
 const isRace = st => !!st && (st.win === 'vault' || isUltimate(st));
 const vaultNeed = st => st && st.win === 'vault' && !isUltimate(st) ? 3 : 2;
-function buildBoard(cats, noEst, couple) {
+function buildBoard(cats, noEst, rel) {
+  const couple = rel === true || (typeof rel === 'string' && rel !== 'friends'), spicy = rel === 'spicy';
   const k = cats.length, out = new Array(N).fill(null);
   out[0] = { t: 'start' };
   // Schlüsselfelder: mindestens 3 pro Kategorie (genug Chancen für 3 Schlüssel), auf Ring & Wegen verteilt
@@ -123,7 +124,7 @@ function buildBoard(cats, noEst, couple) {
   const catTotal = Math.min(slots.length - 7, Math.max(3 * k, 24));
   const per = cats.map((c, i) => Math.floor(catTotal / k) + (i < catTotal % k ? 1 : 0));
   const POOL = ['pair', 'mind', 'est', 'free', 'bluff', 'emoji', 'draw', 'surprise', 'blitz', 'luck'].concat(couple ? ['pair', 'pair', 'free', 'mind'] : []).filter(t => !(noEst && t === 'est')); // Pärchen-Modus: mehr „Wer würde eher?“ & Quatsch
-  const specs = n => { let a = n >= 4 ? ['draw', 'free'].concat(couple ? ['pair', 'pair'] : []) : []; /* Kritzel-Kopf & Quatsch-Runde immer mindestens einmal */ while (a.length < n) a = a.concat(shuffle(POOL)); return a.slice(0, n).map(t => ({ t })); };
+  const specs = n => { let a = n >= 4 ? ['draw', 'free'].concat(couple ? ['pair', 'pair'] : [], spicy ? ['mind', 'pair'] : []) : []; /* Kritzel-Kopf & Quatsch-Runde immer mindestens einmal */ while (a.length < n) a = a.concat(shuffle(POOL)); return a.slice(0, n).map(t => ({ t })); };
   const items = cats.flatMap((c, i) => Array.from({ length: per[i] }, () => ({ t: 'cat', c }))).concat(specs(slots.length - catTotal));
   const order = RING.filter(i => i !== 0).concat(SPOKES);
   const same = (a, b) => a && b && a.t === b.t && a.c === b.c;
@@ -151,7 +152,7 @@ const ACC = {
   aura: [{ v: '' }, { v: '🎵' }, { v: '🍀', need: { g: 1 } }, { v: '🫧', need: { g: 2 } }, { v: '💖', need: { g: 3 } }, { v: '✨', need: { w: 2 } }, { v: '⭐', need: { g: 5 } }, { v: '❄️', need: { g: 7 } },
     { v: '🦋', need: { w: 3 } }, { v: '🔥', need: { w: 4 } }, { v: '💸', need: { w: 5 } }, { v: '⚡', need: { g: 10 } }, { v: '🌈', need: { w: 7 } }, { v: '👑', need: { w: 10 } }],
 };
-const DICE = { classic: '⚪ Klassisch', neon: '💜 Neon', gold: '🟡 Gold', galaxy: '🌌 Galaxie', candy: '🍬 Candy', wood: '🪵 Holz' };
+const DICE = { classic: '⚪ Klassisch', neon: '💜 Neon', gold: '🟡 Gold', galaxy: '🌌 Galaxie', candy: '🍬 Candy', wood: '🪵 Holz', ginger: '🍪 Lebkuchen' };
 const THEMES = { neon: '🌃 Neon-Nacht', sunset: '🌅 Sunset', ocean: '🌊 Ozean', forest: '🌲 Wald', candy: '🍭 Candy' };
 const unlockState = () => Object.assign({ g: 0, w: 0, done: [] }, store.get('kn_unlock', {}));
 const isUnlocked = it => { const u = unlockState(), n = it.need || {}; return u.g >= (n.g || 0) && u.w >= (n.w || 0); };

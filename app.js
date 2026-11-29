@@ -115,7 +115,8 @@ function shortestPath(a, b) {
 const isUltimate = st => !!st && +st.turns === 0;
 const isRace = st => !!st && (st.win === 'vault' || isUltimate(st));
 const vaultNeed = st => st && st.win === 'vault' && !isUltimate(st) ? 3 : 2;
-function buildBoard(cats, noEst, couple) {
+function buildBoard(cats, noEst, rel) {
+  const couple = rel === true || (typeof rel === 'string' && rel !== 'friends'), spicy = rel === 'spicy';
   const k = cats.length, out = new Array(N).fill(null);
   out[0] = { t: 'start' };
   // Schlüsselfelder: mindestens 3 pro Kategorie (genug Chancen für 3 Schlüssel), auf Ring & Wegen verteilt
@@ -123,7 +124,7 @@ function buildBoard(cats, noEst, couple) {
   const catTotal = Math.min(slots.length - 7, Math.max(3 * k, 24));
   const per = cats.map((c, i) => Math.floor(catTotal / k) + (i < catTotal % k ? 1 : 0));
   const POOL = ['pair', 'mind', 'est', 'free', 'bluff', 'emoji', 'draw', 'surprise', 'blitz', 'luck'].concat(couple ? ['pair', 'pair', 'free', 'mind'] : []).filter(t => !(noEst && t === 'est')); // Pärchen-Modus: mehr „Wer würde eher?“ & Quatsch
-  const specs = n => { let a = n >= 4 ? ['draw', 'free'].concat(couple ? ['pair', 'pair'] : []) : []; /* Kritzel-Kopf & Quatsch-Runde immer mindestens einmal */ while (a.length < n) a = a.concat(shuffle(POOL)); return a.slice(0, n).map(t => ({ t })); };
+  const specs = n => { let a = n >= 4 ? ['draw', 'free'].concat(couple ? ['pair', 'pair'] : [], spicy ? ['mind', 'pair'] : []) : []; /* Kritzel-Kopf & Quatsch-Runde immer mindestens einmal */ while (a.length < n) a = a.concat(shuffle(POOL)); return a.slice(0, n).map(t => ({ t })); };
   const items = cats.flatMap((c, i) => Array.from({ length: per[i] }, () => ({ t: 'cat', c }))).concat(specs(slots.length - catTotal));
   const order = RING.filter(i => i !== 0).concat(SPOKES);
   const same = (a, b) => a && b && a.t === b.t && a.c === b.c;
@@ -151,7 +152,7 @@ const ACC = {
   aura: [{ v: '' }, { v: '🎵' }, { v: '🍀', need: { g: 1 } }, { v: '🫧', need: { g: 2 } }, { v: '💖', need: { g: 3 } }, { v: '✨', need: { w: 2 } }, { v: '⭐', need: { g: 5 } }, { v: '❄️', need: { g: 7 } },
     { v: '🦋', need: { w: 3 } }, { v: '🔥', need: { w: 4 } }, { v: '💸', need: { w: 5 } }, { v: '⚡', need: { g: 10 } }, { v: '🌈', need: { w: 7 } }, { v: '👑', need: { w: 10 } }],
 };
-const DICE = { classic: '⚪ Klassisch', neon: '💜 Neon', gold: '🟡 Gold', galaxy: '🌌 Galaxie', candy: '🍬 Candy', wood: '🪵 Holz' };
+const DICE = { classic: '⚪ Klassisch', neon: '💜 Neon', gold: '🟡 Gold', galaxy: '🌌 Galaxie', candy: '🍬 Candy', wood: '🪵 Holz', ginger: '🍪 Lebkuchen' };
 const THEMES = { neon: '🌃 Neon-Nacht', sunset: '🌅 Sunset', ocean: '🌊 Ozean', forest: '🌲 Wald', candy: '🍭 Candy' };
 const unlockState = () => Object.assign({ g: 0, w: 0, done: [] }, store.get('kn_unlock', {}));
 const isUnlocked = it => { const u = unlockState(), n = it.need || {}; return u.g >= (n.g || 0) && u.w >= (n.w || 0); };
@@ -456,7 +457,7 @@ class HostGame {
     const saved = store.get('kn_settings', null);
     const settings = Object.assign({ turns: 10, mode: 'all', custom: CAT_KEYS.slice(), relation: 'love', win: 'points', dice: 'classic', theme: 'neon' }, saved || {});
     const cats = resolveCats(settings);
-    this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats, settings.est === false, settings.relation !== 'friends'), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
+    this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats, settings.est === false, settings.relation || 'love'), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
   }
   get np() { return this.s.players.length; }
   attach(transport) {
@@ -558,7 +559,7 @@ class HostGame {
           Object.assign(this.s.settings, pt);
           store.set('kn_settings', this.s.settings);
           this.s.cats = resolveCats(this.s.settings);
-          if (this.s.cats.length >= 3 && (a.patch.mode || a.patch.custom || 'est' in a.patch || 'relation' in a.patch)) this.s.fields = buildBoard(this.s.cats, this.s.settings.est === false, this.s.settings.relation !== 'friends');
+          if (this.s.cats.length >= 3 && (a.patch.mode || a.patch.custom || 'est' in a.patch || 'relation' in a.patch)) this.s.fields = buildBoard(this.s.cats, this.s.settings.est === false, this.s.settings.relation || 'love');
           this.push();
         } break;
       case 'kick': if (i === 0 && this.s.phase === 'lobby' && a.i > 0 && this.s.players[a.i]) { const p = this.s.players.splice(a.i, 1)[0]; this.t && this.t.send({ t: 'full', pid: p.pid }); this.push(); } break;
@@ -574,7 +575,7 @@ class HostGame {
     this.s.winner = null; this.s.winBy = null;
     this.s.cats = resolveCats(this.s.settings);
     this.pools = buildPools(this.s.settings.relation); this.cbCool = new Array(this.np).fill(0);
-    Object.assign(this.s, { phase: 'game', streak: 0, fields: buildBoard(this.s.cats, this.s.settings.est === false, this.s.settings.relation !== 'friends'), turn: rand(this.np), turnNo: 0, totalTurns: isUltimate(this.s.settings) ? 0 : this.s.settings.turns * this.np, final: false, gameId: Date.now().toString(36) + rand(1e6) });
+    Object.assign(this.s, { phase: 'game', streak: 0, fields: buildBoard(this.s.cats, this.s.settings.est === false, this.s.settings.relation || 'love'), turn: rand(this.np), turnNo: 0, totalTurns: isUltimate(this.s.settings) ? 0 : this.s.settings.turns * this.np, final: false, gameId: Date.now().toString(36) + rand(1e6) });
     this.run(this.runId).catch(e => console.error(e));
   }
   raceWon() { return isRace(this.s.settings) ? this.s.players.findIndex(p => crownCount(p) >= VAULT_GOAL) : -1; }
