@@ -14,7 +14,7 @@ class HostGame {
     const saved = store.get('kn_settings', null);
     const settings = Object.assign({ turns: 10, mode: 'all', custom: CAT_KEYS.slice(), relation: 'love', win: 'points', dice: 'classic', theme: 'neon' }, saved || {});
     const cats = resolveCats(settings);
-    this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats, settings.est === false), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
+    this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats, settings.est === false, settings.relation !== 'friends'), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
   }
   get np() { return this.s.players.length; }
   attach(transport) {
@@ -116,7 +116,7 @@ class HostGame {
           Object.assign(this.s.settings, pt);
           store.set('kn_settings', this.s.settings);
           this.s.cats = resolveCats(this.s.settings);
-          if (this.s.cats.length >= 3 && (a.patch.mode || a.patch.custom || 'est' in a.patch)) this.s.fields = buildBoard(this.s.cats, this.s.settings.est === false);
+          if (this.s.cats.length >= 3 && (a.patch.mode || a.patch.custom || 'est' in a.patch || 'relation' in a.patch)) this.s.fields = buildBoard(this.s.cats, this.s.settings.est === false, this.s.settings.relation !== 'friends');
           this.push();
         } break;
       case 'kick': if (i === 0 && this.s.phase === 'lobby' && a.i > 0 && this.s.players[a.i]) { const p = this.s.players.splice(a.i, 1)[0]; this.t && this.t.send({ t: 'full', pid: p.pid }); this.push(); } break;
@@ -132,7 +132,7 @@ class HostGame {
     this.s.winner = null; this.s.winBy = null;
     this.s.cats = resolveCats(this.s.settings);
     this.pools = buildPools(this.s.settings.relation); this.cbCool = new Array(this.np).fill(0);
-    Object.assign(this.s, { phase: 'game', streak: 0, fields: buildBoard(this.s.cats, this.s.settings.est === false), turn: rand(this.np), turnNo: 0, totalTurns: isUltimate(this.s.settings) ? 0 : this.s.settings.turns * this.np, final: false, gameId: Date.now().toString(36) + rand(1e6) });
+    Object.assign(this.s, { phase: 'game', streak: 0, fields: buildBoard(this.s.cats, this.s.settings.est === false, this.s.settings.relation !== 'friends'), turn: rand(this.np), turnNo: 0, totalTurns: isUltimate(this.s.settings) ? 0 : this.s.settings.turns * this.np, final: false, gameId: Date.now().toString(36) + rand(1e6) });
     this.run(this.runId).catch(e => console.error(e));
   }
   raceWon() { return isRace(this.s.settings) ? this.s.players.findIndex(p => crownCount(p) >= VAULT_GOAL) : -1; }

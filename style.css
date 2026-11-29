@@ -878,3 +878,25 @@ body.sheet-open .chatpop{top:calc(var(--safe-top) + 8px);right:50%;transform:tra
 /* Tresorraum-Rahmen sichtbar über dem Brett, Felder darüber */
 .board .field{transform:translateZ(1px);}
 .vaultroom{transform:translateZ(.5px)!important;}
+
+/* ---------- v9: iPhone-Einfrieren vermeiden & scharfer HUD ---------- */
+.board,.token,.token .hopper{will-change:auto!important;}
+.dthrow.throw{animation:diceThrow 1.35s cubic-bezier(.3,.6,.4,1) both;}
+@keyframes diceThrow{
+  0%{transform:translate3d(var(--sx),var(--sy),120px);}
+  35%{transform:translate3d(var(--mx),var(--my),0);}
+  55%{transform:translate3d(var(--qx),var(--qy),55px);}
+  78%{transform:translate3d(var(--ex),var(--ey),0);}
+  88%{transform:translate3d(var(--ex),var(--ey),14px);}
+  100%{transform:translate3d(var(--ex),var(--ey),0);}
+}
+.token.hop .hopper{animation:hopUp .3s both!important;}
+.token.hop .tshadow{animation:shadowHop2 .3s both!important;}
+@keyframes hopUp{0%{transform:scale(1.05,.94);animation-timing-function:cubic-bezier(.2,.7,.4,1);}48%{transform:translateY(-42%) scale(.97,1.04);animation-timing-function:cubic-bezier(.6,0,.8,.4);}90%{transform:scale(1.06,.93);}100%{transform:none;}}
+@keyframes shadowHop2{48%{transform:translateZ(1px) scale(.55);opacity:.45;}}
+/* HUD gestochen scharf: keine Verschiebung/Skalierung, deckender Hintergrund */
+.pchip,.pchip.active{transform:none!important;transition:box-shadow .3s!important;}
+.pchip{background:#1d0a45;-webkit-font-smoothing:antialiased;}
+.hud .round{background:#0b0220;}
+.ps.bump{animation:psBump .6s;}
+@keyframes psBump{0%{color:#a3ff3c;}100%{color:inherit;}}

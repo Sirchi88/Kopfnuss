@@ -403,7 +403,7 @@ function renderLobby(s) {
     <div class="slots n${nSlots}">${Array.from({ length: nSlots }, (_, i) => slot(pl[i], i)).join('')}</div>
     <div class="card col">
       <div class="label">Wer spielt?</div>
-      <div class="seg two">${[['love', '💘 Verliebt', 'Mit Pärchen- & heißen Fragen'], ['friends', '🤝 Freunde', 'Ohne Romantik-Fragen']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
+      <div class="seg two">${[['friends', '🎲 Normal', 'Für alle – ohne Romantik-Fragen'], ['love', '💘 Pärchen', 'Mehr „Wer würde eher?“, freche Fragen & lustige Antworten']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
       <div class="label">Kategorien</div>
       <div class="seg">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" class="${st.mode === k ? 'sel' : ''}" ${dis}>${m.i} ${m.n}<small>${m.d}</small></button>`).join('')}</div>
       <div class="chips">${chips}<button class="chip ${st.est !== false ? 'on' : ''}" data-est="1" style="--cc:#22d3ff" ${dis}>🎯 Schätzfragen</button></div>
@@ -566,15 +566,11 @@ function throwDice(vals) {
     const dt = $('#dt' + i); if (!dt) return;
     const [ex, ey] = diceHome(i), sx = i ? W * .95 : -W * .1, sy = H * (.55 + i * .15);
     const mx = (sx + ex) / 2 + (i ? -20 : 20), my = (sy + ey) / 2;
-    dt.getAnimations().forEach(a => a.cancel());
-    dt.animate([
-      { transform: `translate3d(${sx}px,${sy}px,120px)` },
-      { transform: `translate3d(${mx}px,${my}px,0px)`, offset: .35 },
-      { transform: `translate3d(${(mx + ex) / 2}px,${(my + ey) / 2}px,55px)`, offset: .55 },
-      { transform: `translate3d(${ex}px,${ey}px,0px)`, offset: .78 },
-      { transform: `translate3d(${ex}px,${ey}px,14px)`, offset: .88 },
-      { transform: `translate3d(${ex}px,${ey}px,0px)` },
-    ], { duration: 1350, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'forwards' }).onfinish = () => { dt.style.transform = `translate3d(${ex}px,${ey}px,0)`; };
+    const v = { sx, sy, mx, my, qx: (mx + ex) / 2, qy: (my + ey) / 2, ex, ey };
+    for (const k in v) dt.style.setProperty('--' + k, v[k] + 'px');
+    dt.style.transform = `translate3d(${ex}px,${ey}px,0)`;
+    dt.classList.remove('throw'); void dt.offsetWidth; dt.classList.add('throw');
+    clearTimeout(dt._t); dt._t = setTimeout(() => dt.classList.remove('throw'), 1400);
   });
   setDice(vals, true);
 }
@@ -625,26 +621,18 @@ function placeTokens(force) {
 async function animateMove(st) {
   const p = st.p, tk = $('#tk' + p); if (!tk) return;
   C.anim[p] = { cur: st.from };
-  const hop = $('.hopper', tk), sh = $('.tshadow', tk);
-  let [x0, y0] = tokenXY(p, st.from);
-  tk.style.transition = 'none';
+  tk.style.transition = 'transform .3s cubic-bezier(.45,0,.55,1)';
   for (let k = 1; k <= st.steps; k++) {
     if (!C.anim[p]) break;
     const pos = st.path[k]; C.anim[p].cur = pos;
     const [x, y] = tokenXY(p, pos);
-    const a = tk.animate([{ transform: `translate3d(${x0}px,${y0}px,2px)` }, { transform: `translate3d(${x}px,${y}px,2px)` }], { duration: 300, easing: 'cubic-bezier(.45,0,.55,1)' });
     tk.style.transform = `translate3d(${x}px,${y}px,2px)`;
-    if (hop) hop.animate([
-      { transform: 'translateY(0) scale(1.05,.94)', easing: 'cubic-bezier(.2,.7,.4,1)' },
-      { transform: 'translateY(-42%) scale(.97,1.04)', offset: .48, easing: 'cubic-bezier(.6,0,.8,.4)' },
-      { transform: 'translateY(0) scale(1.06,.93)', offset: .9 },
-      { transform: 'none' }], { duration: 300 });
-    if (sh) sh.animate([{ transform: 'translateZ(1px)', opacity: 1 }, { transform: 'translateZ(1px) scale(.55)', opacity: .45, offset: .48 }, { transform: 'translateZ(1px)', opacity: 1 }], { duration: 300 });
+    tk.classList.remove('hop'); void tk.offsetWidth; tk.classList.add('hop');
     if (k === 1 || k === st.steps || k % 2) Sound.hop();
     if (k === st.steps) vibrate(10);
-    await a.finished.catch(() => {});
-    x0 = x; y0 = y;
+    await sleep(300);
   }
+  tk.classList.remove('hop');
   tk.style.transition = '';
   delete C.anim[p];
   placeTokens();
@@ -696,7 +684,7 @@ function countUp(el, from, to) {
   const t0 = performance.now(), d = 700;
   const step = t => { const k = Math.min(1, (t - t0) / d); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
-  el.animate([{ transform: 'scale(1.4)', color: '#a3ff3c' }, { transform: 'scale(1)' }], { duration: 600 });
+  el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
 }
 
 function renderGame(s) {
