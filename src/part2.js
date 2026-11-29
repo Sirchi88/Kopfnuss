@@ -149,14 +149,13 @@ class HostGame {
       if (this.s.final && !wasFinal) this.toast('🔥 FINALE! Ab jetzt doppelte Punkte!');
       const p = this.s.turn; this.extraTurn = false;
       if (!pl[p].connected) { this.s.turnNo++; this.s.turn = nextOf(p, this.np); continue; } // Offline-Spieler überspringen
-      const lead = Math.max(...pl.map(x => x.score)), canCB = lead - pl[p].score >= 400 && this.cbCool[p] <= 0;
-      if (this.cbCool[p] > 0) this.cbCool[p]--;
+      const lead = Math.max(...pl.map(x => x.score)), canCB = lead - pl[p].score >= 400 && !this.cbCool[p]; // Comeback nur einmal pro Spiel
       this.setStage({ type: 'roll', p, comeback: canCB, gap: lead - pl[p].score });
       await this.waitFor(() => this.rolled || this.cbReq || !pl[p].connected);
       if (runId !== this.runId) return;
       if (!pl[p].connected) continue;
       if (this.cbReq) {
-        this.cbCool[p] = 3;
+        this.cbCool[p] = 1; // verbraucht – zurück gibt's nur übers Überraschungsfeld
         await this.comeback(p);
         if (runId !== this.runId) return;
         this.setStage({ type: 'roll', p });
@@ -193,10 +192,15 @@ class HostGame {
     const f = this.s.fields[idx], pl = this.s.players[p], t = forceT || f.t;
     switch (t) {
       case 'surprise': {
-        const pool = ['blitz', 'est', 'pair', 'mind', 'free', 'bluff', 'emoji', 'draw', 'luck'].filter(t => !(t === 'est' && this.s.settings.est === false)), pick = pool[rand(pool.length)];
+        const pool = ['blitz', 'est', 'pair', 'mind', 'free', 'bluff', 'emoji', 'draw', 'luck'].filter(t => !(t === 'est' && this.s.settings.est === false)).concat(this.cbCool[p] ? ['cbgift'] : []), pick = pool[rand(pool.length)];
         this.setStage({ type: 'surprise', p, field: idx, items: pool.map(x => FT[x].i + ' ' + FT[x].n), pick: pool.indexOf(pick) });
         await sleep(3400);
         await this.resolve(p, idx, pick); break;
+      }
+      case 'cbgift': {
+        this.cbCool[p] = 0;
+        await this.intro({ p, field: idx, ft: 'comeback', icon: '🔥', title: 'NEUE COMEBACK-CHANCE!', sub: `${pl.name} darf das Comeback-Risiko nochmal nutzen – sobald es 400+ Punkte Rückstand sind.` }, 3200);
+        break;
       }
       case 'mind': {
         const a = nextOf(p, this.np);

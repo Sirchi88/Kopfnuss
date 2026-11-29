@@ -56,6 +56,7 @@ const FT = {
   draw:  { i: '✏️', n: 'Kritzel-Kopf', c: '#22d3ff', sub: '20 Sekunden zeichnen – die anderen müssen raten. Schlecht malen erlaubt!', d: 'Zeichnen & raten' },
   surprise: { i: '❓', n: 'Überraschung', c: '#ffffff', sub: 'Niemand weiß, was kommt …', d: 'Zufälliger Spielmodus – lass dich überraschen' },
   comeback: { i: '🔥', n: 'Comeback-Risiko', c: '#ff4d6d' },
+  cbgift: { i: '🔥', n: 'Neue Comeback-Chance', c: '#ff4d6d', d: 'Das Comeback-Risiko darf nochmal genutzt werden' },
   free:  { i: '🤪', n: 'Quatsch-Runde', c: '#a3ff3c', sub: 'Schreibt die lustigste Antwort – dann wird bewertet!', d: 'Freie, möglichst lustige Antworten' },
   est:   { i: '🎯', n: 'Schätz-Duell', c: '#22d3ff', sub: 'Wer am nächsten dran ist, gewinnt. Volltreffer = Extrabonus!', d: 'Zahlen schätzen – der Nächste gewinnt' },
   luck:  { i: '🎰', n: 'Glücksrad', c: '#ffd60a', sub: 'Alles kann passieren …', d: 'Punkte, Schlüssel, Teleport – alles möglich' },
@@ -593,14 +594,13 @@ class HostGame {
       if (this.s.final && !wasFinal) this.toast('🔥 FINALE! Ab jetzt doppelte Punkte!');
       const p = this.s.turn; this.extraTurn = false;
       if (!pl[p].connected) { this.s.turnNo++; this.s.turn = nextOf(p, this.np); continue; } // Offline-Spieler überspringen
-      const lead = Math.max(...pl.map(x => x.score)), canCB = lead - pl[p].score >= 400 && this.cbCool[p] <= 0;
-      if (this.cbCool[p] > 0) this.cbCool[p]--;
+      const lead = Math.max(...pl.map(x => x.score)), canCB = lead - pl[p].score >= 400 && !this.cbCool[p]; // Comeback nur einmal pro Spiel
       this.setStage({ type: 'roll', p, comeback: canCB, gap: lead - pl[p].score });
       await this.waitFor(() => this.rolled || this.cbReq || !pl[p].connected);
       if (runId !== this.runId) return;
       if (!pl[p].connected) continue;
       if (this.cbReq) {
-        this.cbCool[p] = 3;
+        this.cbCool[p] = 1; // verbraucht – zurück gibt's nur übers Überraschungsfeld
         await this.comeback(p);
         if (runId !== this.runId) return;
         this.setStage({ type: 'roll', p });
@@ -637,10 +637,15 @@ class HostGame {
     const f = this.s.fields[idx], pl = this.s.players[p], t = forceT || f.t;
     switch (t) {
       case 'surprise': {
-        const pool = ['blitz', 'est', 'pair', 'mind', 'free', 'bluff', 'emoji', 'draw', 'luck'].filter(t => !(t === 'est' && this.s.settings.est === false)), pick = pool[rand(pool.length)];
+        const pool = ['blitz', 'est', 'pair', 'mind', 'free', 'bluff', 'emoji', 'draw', 'luck'].filter(t => !(t === 'est' && this.s.settings.est === false)).concat(this.cbCool[p] ? ['cbgift'] : []), pick = pool[rand(pool.length)];
         this.setStage({ type: 'surprise', p, field: idx, items: pool.map(x => FT[x].i + ' ' + FT[x].n), pick: pool.indexOf(pick) });
         await sleep(3400);
         await this.resolve(p, idx, pick); break;
+      }
+      case 'cbgift': {
+        this.cbCool[p] = 0;
+        await this.intro({ p, field: idx, ft: 'comeback', icon: '🔥', title: 'NEUE COMEBACK-CHANCE!', sub: `${pl.name} darf das Comeback-Risiko nochmal nutzen – sobald es 400+ Punkte Rückstand sind.` }, 3200);
+        break;
       }
       case 'mind': {
         const a = nextOf(p, this.np);
@@ -1199,6 +1204,18 @@ const ADM_TYPES = {
   mc: 'Wissensfrage (Kategorie)', who: '💘 Wer würde eher?', free: '🤪 Quatsch-Aufgabe', mind: '🧠 Gedankenleser', draw: '✏️ Kritzel-Begriff',
   hwho: '🌶️ Spicy: Wer würde eher?', hfree: '🌶️ Spicy: Quatsch', hmind: '🌶️ Spicy: Gedankenleser', hdraw: '🌶️ Spicy: Kritzel',
 };
+// Beispiele im Admin-Bereich – {P} und {X} setzt die App automatisch durch Spielernamen
+const ADM_HINT = {
+  mc: `<b>So geht's:</b> Kategorie wählen, Frage, <b>eine</b> richtige und <b>drei</b> falsche Antworten.<br><i>Beispiel (Sport):</i> „Wie viele Spieler stehen beim Fußball pro Team auf dem Feld?“ · ✅ 11 · ❌ 9 · ❌ 10 · ❌ 12<br>Die App mischt die Antworten selbst.`,
+  who: `<b>So geht's:</b> Nur den Teil ab „… würde eher“ schreiben – „Wer von euch“ setzt die App automatisch davor. Mit drei Punkten anfangen und mit „?“ enden.<br><i>Beispiel:</i> „… würde eher eine Woche ohne Handy aushalten?“<br>➜ im Spiel: „Wer von euch beiden würde eher eine Woche ohne Handy aushalten?“`,
+  free: `<b>So geht's:</b> Eine Aufgabe für eine lustige freie Antwort. Ist ein <b>anderer Spieler</b> gemeint, schreib <b>{P}</b> – die App setzt dort den Namen des Mitspielers ein.<br><i>Beispiel:</i> „Was würde {P} auf eine einsame Insel mitnehmen?“<br>➜ im Spiel: „Was würde Mia auf eine einsame Insel mitnehmen?“`,
+  mind: `<b>So geht's:</b> Eine Person antwortet ehrlich, die anderen raten ihre Antwort.<br>1) Frage für die Rater – die Person heißt <b>{X}</b>: „Was isst {X} am liebsten?“<br>2) Dieselbe Frage an die Person selbst, mit „du“: „Was isst du am liebsten?“<br>3) Vier Antworten: Pizza · Sushi · Pasta · Burger<br>➜ im Spiel liest Papa: „Was isst Mia am liebsten?“ – Mia liest: „Was isst du am liebsten?“`,
+  draw: `<b>So geht's:</b> Ein Begriff, den man in 20 Sekunden zeichnen kann – kurz und eindeutig.<br><i>Beispiele:</i> „Schneemann“, „Leuchtturm“, „Pizza mit Ananas“`,
+  hwho: `<b>Spicy (🔞):</b> Wie „Wer würde eher?“ – nur frecher. Nur über euch zwei, niemand Drittes.<br><i>Beispiel:</i> „… würde eher unter der Dusche verführen?“`,
+  hfree: `<b>Spicy (🔞):</b> Wie die Quatsch-Aufgabe, mit <b>{P}</b> für den anderen Spieler.<br><i>Beispiel:</i> „Was würde {P} anziehen, um dich zu verführen?“`,
+  hmind: `<b>Spicy (🔞):</b> Wie der Gedankenleser – {X} für die Person, dann die „du“-Frage, dann vier Antworten.<br><i>Beispiel:</i> „Wo würde {X} am liebsten mal Sex haben?“ · „Wo würdest du am liebsten mal Sex haben?“ · Dusche · Hotel · Auto · Natur`,
+  hdraw: `<b>Spicy (🔞):</b> Ein frecher Begriff zum Zeichnen.<br><i>Beispiele:</i> „Handschellen“, „Badewanne zu zweit“, „Knutschfleck“`,
+};
 const ADM_PREFIX = { wer: 'who', quatsch: 'free', gedanken: 'mind', kritzel: 'draw', 'spicy-wer': 'hwho', 'spicy-quatsch': 'hfree', 'spicy-gedanken': 'hmind', 'spicy-kritzel': 'hdraw' };
 let QBASE = null;
 function customList() { return store.get('kn_custom', []); }
@@ -1265,6 +1282,7 @@ function showAdmin() {
     <p class="muted" style="font-size:12.5px;font-weight:700;margin:6px 0">Gespeichert auf diesem Handy. Sie kommen dran, wenn <b>dieses Handy das Spiel erstellt</b>. Insgesamt: <b>${list.length}</b></p>
     <div class="label">Neue Frage</div>
     <select class="input" id="admT">${Object.entries(ADM_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <div class="admhint" id="admH"></div>
     <div id="admF"></div>
     <button class="btn lime" id="admAdd" style="margin-top:8px">➕ Hinzufügen</button>
     <p class="center" id="admMsg" style="font-weight:800;min-height:18px;margin:6px 0"></p>
@@ -1282,11 +1300,12 @@ function showAdmin() {
   </div>`, '#ffd60a');
   const form = () => {
     const t = $('#admT', panel).value, F = $('#admF', panel);
+    $('#admH', panel).innerHTML = ADM_HINT[t] || '';
     if (t === 'mc') F.innerHTML = `<select class="input" id="fC">${CAT_KEYS.map(k => `<option value="${k}">${CATS[k].i} ${CATS[k].n}</option>`).join('')}</select>
       <input class="input" id="fQ" placeholder="Frage"><input class="input" id="fA" placeholder="✅ Richtige Antwort"><input class="input" id="fW1" placeholder="❌ Falsche Antwort 1"><input class="input" id="fW2" placeholder="❌ Falsche Antwort 2"><input class="input" id="fW3" placeholder="❌ Falsche Antwort 3">`;
-    else if (t === 'mind' || t === 'hmind') F.innerHTML = `<input class="input" id="fQ" placeholder="Frage über die Person, z. B. Was isst {X} am liebsten?"><input class="input" id="fS" placeholder="Frage an die Person selbst, z. B. Was isst du am liebsten?">
+    else if (t === 'mind' || t === 'hmind') F.innerHTML = `<input class="input" id="fQ" placeholder="1) Frage mit {X}"><input class="input" id="fS" placeholder="2) Gleiche Frage mit „du“">
       <input class="input" id="fO1" placeholder="Antwort A"><input class="input" id="fO2" placeholder="Antwort B"><input class="input" id="fO3" placeholder="Antwort C"><input class="input" id="fO4" placeholder="Antwort D">`;
-    else F.innerHTML = `<input class="input" id="fQ" placeholder="${t.endsWith('who') ? '… würde eher …?' : t.endsWith('draw') ? 'Begriff zum Zeichnen' : 'Aufgabe – {P} = Name des Mitspielers'}">`;
+    else F.innerHTML = `<input class="input" id="fQ" placeholder="${t.endsWith('who') ? '… würde eher …?' : t.endsWith('draw') ? 'Begriff zum Zeichnen' : 'z. B. Was würde {P} …?'}">`;
   };
   form(); $('#admT', panel).onchange = form;
   const msg = (t, ok) => { const m = $('#admMsg', panel); m.textContent = t; m.style.color = ok ? 'var(--lime)' : 'var(--pink)'; };
@@ -1321,7 +1340,7 @@ function showRules() {
     <h3>🔑 Schlüssel sammeln</h3><p>Kategorie-Felder sind <b>Schlüssel-Fragen</b>: richtig = 1 Schlüssel. Pro Kategorie brauchst du <b>${KEYS_NEEDED}</b>. Oben in der Leiste siehst du, wer was hat – antippen für Details.</p>
     <h3>🏛️ Tresorraum</h3><p>Erst mit ${KEYS_NEEDED}🔑 einer Kategorie darfst du hinein. Am passenden Tresor gibt es 3 Fragen: <b>2 richtig</b> (im Tresor-Rennen: <b>alle 3</b>) = 👑 Krone + 300 Punkte.</p>
     <h3>🎉 Sonderfelder</h3><p><b>⚡ Blitzrunde</b> · <b>🎯 Schätz-Duell</b> · <b>💘 Wer würde eher?</b> · <b>🧠 Gedankenleser</b> · <b>🃏 Bluffmeister</b> · <b>😜 Emoji-Übersetzer</b> · <b>✏️ Kritzel-Kopf</b> · <b>🤪 Quatsch-Runde</b> · <b>🎰 Glücksrad</b> · <b>❓ Überraschung</b>.</p>
-    <h3>🔥 Serie, Handicap & Comeback</h3><p>3 Übereinstimmungen in Folge bringen Bonuspunkte. Wer deutlich führt, hat bei Wissensfragen weniger Zeit. Wer 400+ Punkte hinten liegt, kann eine <b>Comeback-Risikorunde</b> wagen.</p>
+    <h3>🔥 Serie, Handicap & Comeback</h3><p>3 Übereinstimmungen in Folge bringen Bonuspunkte. Wer deutlich führt, hat bei Wissensfragen weniger Zeit. Wer 400+ Punkte hinten liegt, kann <b>einmal pro Spiel</b> eine <b>Comeback-Risikorunde</b> wagen.</p>
     <h3>🏆 Sieg</h3><p><b>Punkte-Sieg:</b> Nach 6 bis 50 Runden gewinnt, wer die meisten Punkte hat – die letzte Runde zählt doppelt. <b>Tresor-Rennen:</b> Wer zuerst <b>${VAULT_GOAL} Tresore knackt</b> (je 3 von 3), gewinnt sofort. <b>♾️ Ultimate:</b> Keine Rundenzahl – Schluss ist erst, wenn jemand ${VAULT_GOAL} Tresore hat (je 2 von 3).</p>
     <h3>🃏 Bluffmeister</h3><p>Erfinde eine Antwort, die echt klingt. Die anderen sollen die <b>richtige</b> Antwort finden: Treffer = +150. Fällt jemand auf deinen Bluff rein, bekommst <b>du +200</b> und er verliert 50.</p>
     <h3>🎯 Schätzfragen</h3><p>In der Lobby an- oder abwählbar. Abgewählt gibt es keine Schätz-Felder, dafür ab und zu eine Schätzfrage in den Kategorien.</p>

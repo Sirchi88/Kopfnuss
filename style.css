@@ -1002,3 +1002,6 @@ body[data-dice="ginger"] .f1 i{background:radial-gradient(circle at 35% 30%,#ff7
 .admrow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:700;}
 .admrow span{flex:1;min-width:0;overflow-wrap:anywhere;}
 .admrow button{background:none;border:none;color:var(--pink);font-size:16px;font-weight:900;}
+
+.admhint{margin-top:8px;padding:9px 11px;border-radius:12px;background:rgba(255,214,10,.1);border:2px dashed rgba(255,214,10,.45);font-size:12.5px;font-weight:700;line-height:1.45;}
+.admhint i{color:var(--yellow);font-style:normal;}

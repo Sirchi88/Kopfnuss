@@ -56,6 +56,7 @@ const FT = {
   draw:  { i: '✏️', n: 'Kritzel-Kopf', c: '#22d3ff', sub: '20 Sekunden zeichnen – die anderen müssen raten. Schlecht malen erlaubt!', d: 'Zeichnen & raten' },
   surprise: { i: '❓', n: 'Überraschung', c: '#ffffff', sub: 'Niemand weiß, was kommt …', d: 'Zufälliger Spielmodus – lass dich überraschen' },
   comeback: { i: '🔥', n: 'Comeback-Risiko', c: '#ff4d6d' },
+  cbgift: { i: '🔥', n: 'Neue Comeback-Chance', c: '#ff4d6d', d: 'Das Comeback-Risiko darf nochmal genutzt werden' },
   free:  { i: '🤪', n: 'Quatsch-Runde', c: '#a3ff3c', sub: 'Schreibt die lustigste Antwort – dann wird bewertet!', d: 'Freie, möglichst lustige Antworten' },
   est:   { i: '🎯', n: 'Schätz-Duell', c: '#22d3ff', sub: 'Wer am nächsten dran ist, gewinnt. Volltreffer = Extrabonus!', d: 'Zahlen schätzen – der Nächste gewinnt' },
   luck:  { i: '🎰', n: 'Glücksrad', c: '#ffd60a', sub: 'Alles kann passieren …', d: 'Punkte, Schlüssel, Teleport – alles möglich' },
