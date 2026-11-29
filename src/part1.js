@@ -22,8 +22,8 @@ const TILT = 30, MAX_PLAYERS = 4;
 
 /* ---------------- Daten ---------------- */
 const CATS = {
-  welt:     { n: 'Welt & Reisen',          s: 'Welt',     i: '🌍', c: '#22c3ff', d: 'Städte, Länder, Sehenswürdigkeiten & Kultur' },
-  erdkunde: { n: 'Erdkunde',               s: 'Erdkunde', i: '🗺️', c: '#1de9b6', d: 'Hauptstädte, Flüsse, Berge & Kontinente' },
+  welt:     { n: 'Rund um die Welt',       s: 'Welt',     i: '🌍', c: '#22c3ff', d: 'Länder, Städte, Flüsse, Berge, Reisen & Kulturen' },
+  mode:     { n: 'Mode & Style',           s: 'Mode',     i: '👗', c: '#e879f9', d: 'Designer, Marken, Trends, Stoffe & Styling' },
   natur:    { n: 'Tiere & Garten',         s: 'Natur',    i: '🌿', c: '#4ade80', d: 'Tiere, Pflanzen & alles im Garten' },
   koerper:  { n: 'Körper & Gesundheit',    s: 'Körper',   i: '🫀', c: '#ff4d6d', d: 'Organe, Knochen, Medizin & Gesundheit' },
   sport:    { n: 'Sport & Motor',          s: 'Sport',    i: '🏎️', c: '#ff9f1c', d: 'Fragen rund um Sport, Autos & Motorsport' },
@@ -51,7 +51,7 @@ const FT = {
   blitz: { i: '⚡', n: 'Blitzrunde', c: '#fff36b', sub: '5 Wahr-oder-Falsch-Fragen. 5 Sekunden. Kein Nachdenken!', d: '5× Wahr oder Falsch in Sekunden' },
   pair:  { i: '💘', n: 'Wer würde eher?', c: '#ff2e88', sub: "Alle tippen gleichzeitig. Seid ihr euch einig, gibt's Punkte!", d: 'Tippt, wen es trifft – Einigkeit bringt Punkte' },
   mind:  { i: '🧠', n: 'Gedankenleser', c: '#ff6bd6', sub: 'Einer antwortet ehrlich, die anderen lesen seine Gedanken – dann wird getauscht!', d: 'Errate, was dein Gegenüber antwortet' },
-  bluff: { i: '🃏', n: 'Bluffmeister', c: '#ff9f1c', sub: 'Erfinde eine falsche Antwort, die echt klingt – und finde selbst die Wahrheit!', d: 'Falsche Antworten erfinden & die echte finden' },
+  bluff: { i: '🃏', n: 'Bluffmeister', c: '#ff9f1c', sub: 'Erfinde eine Antwort, die echt klingt. Die anderen müssen die richtige finden: Treffer = +150. Fällt jemand auf deinen Bluff rein: du +200, er −50!', d: 'Falsche Antworten erfinden & die echte finden' },
   emoji: { i: '😜', n: 'Emoji-Übersetzer', c: '#ffd60a', sub: 'Stelle deinen Begriff NUR mit Emojis dar – die anderen müssen raten!', d: 'Begriffe nur mit Emojis darstellen' },
   draw:  { i: '✏️', n: 'Kritzel-Kopf', c: '#22d3ff', sub: '20 Sekunden zeichnen – die anderen müssen raten. Schlecht malen erlaubt!', d: 'Zeichnen & raten' },
   surprise: { i: '❓', n: 'Überraschung', c: '#ffffff', sub: 'Niemand weiß, was kommt …', d: 'Zufälliger Spielmodus – lass dich überraschen' },
@@ -111,14 +111,18 @@ function shortestPath(a, b) {
   while (q.length) { const x = q.shift(); if (x === b) break; for (const nb of ADJ[x]) if (!seen.has(nb)) { seen.add(nb); prev[nb] = x; q.push(nb); } }
   const path = [b]; while (path[0] !== a) path.unshift(prev[path[0]]); return path;
 }
-function buildBoard(cats) {
+// Ultimate (turns 0): Spiel endet erst, wenn jemand 3 Tresore hat
+const isUltimate = st => !!st && +st.turns === 0;
+const isRace = st => !!st && (st.win === 'vault' || isUltimate(st));
+const vaultNeed = st => st && st.win === 'vault' && !isUltimate(st) ? 3 : 2;
+function buildBoard(cats, noEst) {
   const k = cats.length, out = new Array(N).fill(null);
   out[0] = { t: 'start' };
   // Schlüsselfelder: mindestens 3 pro Kategorie (genug Chancen für 3 Schlüssel), auf Ring & Wegen verteilt
   const slots = shuffle(RING.filter(i => i !== 0)).concat(shuffle(SPOKES)); // Ring zuerst
   const catTotal = Math.min(slots.length - 7, Math.max(3 * k, 24));
   const per = cats.map((c, i) => Math.floor(catTotal / k) + (i < catTotal % k ? 1 : 0));
-  const POOL = ['pair', 'mind', 'est', 'free', 'bluff', 'emoji', 'draw', 'surprise', 'blitz', 'luck'];
+  const POOL = ['pair', 'mind', 'est', 'free', 'bluff', 'emoji', 'draw', 'surprise', 'blitz', 'luck'].filter(t => !(noEst && t === 'est'));
   const specs = n => { let a = []; while (a.length < n) a = a.concat(shuffle(POOL)); return a.slice(0, n).map(t => ({ t })); };
   const items = cats.flatMap((c, i) => Array.from({ length: per[i] }, () => ({ t: 'cat', c }))).concat(specs(slots.length - catTotal));
   const order = RING.filter(i => i !== 0).concat(SPOKES);
@@ -140,7 +144,9 @@ const HEADS = ['🦊', '🐼', '🐸', '🦄', '🐯', '🐙', '👽', '🤖', '
 const COLORS = ['#ff2e88', '#22d3ff', '#a3ff3c', '#ffd60a', '#ff9f1c', '#b06cff', '#ff4d6d', '#1de9b6'];
 const ACC = {
   hat: [{ v: '' }, { v: '🧢' }, { v: '🎀' }, { v: '🌸' }, { v: '🍄', need: { g: 1 } }, { v: '👒', need: { g: 2 } }, { v: '🎉', need: { g: 2 } }, { v: '🎩', need: { w: 1 } },
-    { v: '🦜', need: { g: 4 } }, { v: '⛑️', need: { g: 5 } }, { v: '🪖', need: { g: 6 } }, { v: '🎓', need: { w: 3 } }, { v: '🧁', need: { g: 8 } }, { v: '🎄', need: { g: 10 } }, { v: '🌈', need: { w: 4 } }, { v: '👑', need: { w: 5 } }],
+    { v: '🦜', need: { g: 4 } }, { v: '⛑️', need: { g: 5 } }, { v: '🪖', need: { g: 6 } }, { v: '🎓', need: { w: 3 } }, { v: '🧁', need: { g: 8 } }, { v: '🎄', need: { g: 10 } }, { v: '🌈', need: { w: 4 } }, { v: '👑', need: { w: 5 } },
+    { v: '🍕' }, { v: '🐙' }, { v: '🦆' }, { v: '🍉', need: { g: 1 } }, { v: '🌵', need: { g: 2 } }, { v: '🧀', need: { g: 3 } }, { v: '🦖', need: { g: 3 } }, { v: '🍔', need: { g: 4 } },
+    { v: '🐔', need: { g: 5 } }, { v: '🍍', need: { g: 6 } }, { v: '🛸', need: { g: 7 } }, { v: '🪩', need: { g: 8 } }, { v: '🎃', need: { g: 9 } }, { v: '🦩', need: { g: 11 } }, { v: '🌋', need: { w: 2 } }, { v: '🦄', need: { w: 6 } }, { v: '🧠', need: { w: 8 } }],
   glasses: [{ v: '' }, { v: '👓' }, { v: '🕶️', need: { w: 1 } }, { v: '🥽', need: { g: 3 } }, { v: '🤿', need: { g: 6 } }, { v: '👁️', need: { w: 3 } }],
   aura: [{ v: '' }, { v: '🎵' }, { v: '🍀', need: { g: 1 } }, { v: '🫧', need: { g: 2 } }, { v: '💖', need: { g: 3 } }, { v: '✨', need: { w: 2 } }, { v: '⭐', need: { g: 5 } }, { v: '❄️', need: { g: 7 } },
     { v: '🦋', need: { w: 3 } }, { v: '🔥', need: { w: 4 } }, { v: '💸', need: { w: 5 } }, { v: '⚡', need: { g: 10 } }, { v: '🌈', need: { w: 7 } }, { v: '👑', need: { w: 10 } }],
@@ -236,7 +242,7 @@ function figureHTML(p, cls = '') {
 
 /* ---------------- Sound ---------------- */
 const Sound = {
-  ctx: null, on: store.get('kn_sound', true) !== false,
+  ctx: null, on: store.get('kn_sound2', false) === true, // Ton standardmäßig aus – in den Einstellungen einschaltbar
   init() { if (this.ctx) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nbuf = b; } catch (e) {} },
   wake(extra = 0) {
     const c = this.ctx; if (!c) return;

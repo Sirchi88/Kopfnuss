@@ -16,7 +16,9 @@ Ein schnelles, buntes Quiz-Brettspiel fürs Handy, inspiriert von Party-Quizspie
 
 **🎄 Weihnachts-Look:** Leichter Schneefall und Mütze fürs Hirn. Im Dezember automatisch an, unter ⚙️ Einstellungen abschaltbar.
 
-**Allein reinschnuppern:** Mit „🤖 Übungsspiel gegen den Computer“ spielst du gegen Robo. Übungsspiele zählen nicht in die Statistik.
+**Allein reinschnuppern:** Unter ⚙️ Einstellungen → „🤖 Solo gegen Computer“ spielst du gegen Robo. Solo-Spiele zählen nicht in die Statistik.
+
+**Ton:** Standardmäßig aus, einschalten unter ⚙️ Einstellungen.
 
 **Tipp:** Über „Teilen“ → „Zum Home-Bildschirm“ wird KOPFNUSS wie eine echte App gestartet.
 Lasst den Bildschirm während des Spiels an. Der Host sollte die App nicht in den Hintergrund schicken.
@@ -39,6 +41,7 @@ Lasst den Bildschirm während des Spiels an. Der Host sollte die App nicht in de
 - **Siegmodus:**
   - 🏆 **Punkte-Sieg:** Nach allen Runden gewinnt, wer die meisten Punkte hat.
   - 🔐 **Tresor-Rennen:** Jeder Tresor braucht 3 von 3 richtigen. Wer zuerst 3 Tresore knackt, gewinnt sofort.
+  - ♾️ **Ultimate (Spiellänge):** Keine Rundenbegrenzung – Schluss ist erst, wenn jemand 3 Tresore hat (je 2 von 3).
 - **Neue Modi:**
   - 🧠 **Gedankenleser:** 2 Runden, die Rollen werden getauscht
   - 🃏 **Bluffmeister**
@@ -59,7 +62,10 @@ Lasst den Bildschirm während des Spiels an. Der Host sollte die App nicht in de
 
 - **🔢 Sortier-Fragen:** Ab und zu kommt statt einer normalen Frage eine Sortierfrage: 4 Antworten in die richtige Reihenfolge tippen (z. B. Länder nach WM-Titeln). Alles richtig = Schlüssel, sonst +20 pro richtigem Platz.
 
-**Kategorien** (12): 🌍 Welt & Reisen · 🗺️ Erdkunde · 🌿 Tiere & Garten · 🫀 Körper & Gesundheit · 🏎️ Sport & Motor · 📱 Social & Stars · 💡 Technik & Alltag · 📺 Trash-TV · 🤯 Woher weißt du das?! · 💃 Alles rund um die Frau · 🧔 Alles rund um den Mann · 🍝 Essen & Trinken
+- **🃏 Bluffmeister:** Richtige Antwort finden = +150. Wer auf deinen Bluff reinfällt, verliert 50 – du bekommst +200.
+- **🎯 Schätzfragen:** In der Lobby an-/abwählbar. Abgewählt: keine Schätz-Felder, dafür ab und zu eine Schätzfrage in den Kategorien.
+
+**Kategorien** (12): 🌍 Rund um die Welt · 👗 Mode & Style · 🌿 Tiere & Garten · 🫀 Körper & Gesundheit · 🏎️ Sport & Motor · 📱 Social & Stars · 💡 Technik & Alltag · 📺 Trash-TV · 🤯 Woher weißt du das?! · 💃 Alles rund um die Frau · 🧔 Alles rund um den Mann · 🍝 Essen & Trinken
 
 **Modi:**
 - **Alles muss rein:** alle Kategorien

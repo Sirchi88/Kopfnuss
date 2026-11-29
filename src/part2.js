@@ -14,7 +14,7 @@ class HostGame {
     const saved = store.get('kn_settings', null);
     const settings = Object.assign({ turns: 10, mode: 'all', custom: CAT_KEYS.slice(), relation: 'love', win: 'points', dice: 'classic', theme: 'neon' }, saved || {});
     const cats = resolveCats(settings);
-    this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
+    this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats, settings.est === false), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
   }
   get np() { return this.s.players.length; }
   attach(transport) {
@@ -24,10 +24,10 @@ class HostGame {
     this.resendIv = setInterval(() => {
       const t = this.t; if (!t || t.destroyed) { clearInterval(this.resendIv); return; }
       const rev = this.s.rev || 0, now = Date.now();
-      if (now - (this.lastSend || 0) < 700) return;
+      if (now - (this.lastSend || 0) < 500) return;
       const behind = this.s.players.some((p, k) => k > 0 && p.connected && p.pid !== 'bot' && (this.acks[p.pid] || 0) < rev);
       if (behind) { this.lastSend = now; t.send({ t: 'state', s: this.payload() }); }
-    }, 400);
+    }, 250);
   }
   payload() { const s = JSON.parse(JSON.stringify(this.s)); s.stage.elapsed = Date.now() - (this.stageT0 || Date.now()); return s; }
   push() { this.s.rev = (this.s.rev || 0) + 1; const s = this.payload(); this.lastSend = Date.now(); this.t && this.t.send({ t: 'state', s }); onState(s); }
@@ -116,7 +116,7 @@ class HostGame {
           Object.assign(this.s.settings, pt);
           store.set('kn_settings', this.s.settings);
           this.s.cats = resolveCats(this.s.settings);
-          if (this.s.cats.length >= 3 && (a.patch.mode || a.patch.custom)) this.s.fields = buildBoard(this.s.cats);
+          if (this.s.cats.length >= 3 && (a.patch.mode || a.patch.custom || 'est' in a.patch)) this.s.fields = buildBoard(this.s.cats, this.s.settings.est === false);
           this.push();
         } break;
       case 'kick': if (i === 0 && this.s.phase === 'lobby' && a.i > 0 && this.s.players[a.i]) { const p = this.s.players.splice(a.i, 1)[0]; this.t && this.t.send({ t: 'full', pid: p.pid }); this.push(); } break;
@@ -132,16 +132,16 @@ class HostGame {
     this.s.winner = null; this.s.winBy = null;
     this.s.cats = resolveCats(this.s.settings);
     this.pools = buildPools(this.s.settings.relation); this.cbCool = new Array(this.np).fill(0);
-    Object.assign(this.s, { phase: 'game', streak: 0, fields: buildBoard(this.s.cats), turn: rand(this.np), turnNo: 0, totalTurns: this.s.settings.turns * this.np, final: false, gameId: Date.now().toString(36) + rand(1e6) });
+    Object.assign(this.s, { phase: 'game', streak: 0, fields: buildBoard(this.s.cats, this.s.settings.est === false), turn: rand(this.np), turnNo: 0, totalTurns: isUltimate(this.s.settings) ? 0 : this.s.settings.turns * this.np, final: false, gameId: Date.now().toString(36) + rand(1e6) });
     this.run(this.runId).catch(e => console.error(e));
   }
-  raceWon() { return this.s.settings.win === 'vault' ? this.s.players.findIndex(p => crownCount(p) >= VAULT_GOAL) : -1; }
+  raceWon() { return isRace(this.s.settings) ? this.s.players.findIndex(p => crownCount(p) >= VAULT_GOAL) : -1; }
   async run(runId) {
     while (runId === this.runId) {
       const pl = this.s.players;
-      if (this.s.winner != null || this.s.turnNo >= this.s.totalTurns || pl.some(p => crownCount(p) === this.s.cats.length)) break;
+      if (this.s.winner != null || (this.s.totalTurns && this.s.turnNo >= this.s.totalTurns) || pl.some(p => crownCount(p) === this.s.cats.length)) break;
       const wasFinal = this.s.final;
-      this.s.final = this.s.turnNo >= this.s.totalTurns - this.np;
+      this.s.final = !!this.s.totalTurns && this.s.turnNo >= this.s.totalTurns - this.np;
       if (this.s.final && !wasFinal) this.toast('🔥 FINALE! Ab jetzt doppelte Punkte!');
       const p = this.s.turn; this.extraTurn = false;
       if (!pl[p].connected) { this.s.turnNo++; this.s.turn = nextOf(p, this.np); continue; } // Offline-Spieler überspringen
@@ -189,7 +189,7 @@ class HostGame {
     const f = this.s.fields[idx], pl = this.s.players[p], t = forceT || f.t;
     switch (t) {
       case 'surprise': {
-        const pool = ['blitz', 'est', 'pair', 'mind', 'free', 'bluff', 'emoji', 'draw', 'luck'], pick = pool[rand(pool.length)];
+        const pool = ['blitz', 'est', 'pair', 'mind', 'free', 'bluff', 'emoji', 'draw', 'luck'].filter(t => !(t === 'est' && this.s.settings.est === false)), pick = pool[rand(pool.length)];
         this.setStage({ type: 'surprise', p, field: idx, items: pool.map(x => FT[x].i + ' ' + FT[x].n), pick: pool.indexOf(pick) });
         await sleep(3400);
         await this.resolve(p, idx, pick); break;
@@ -261,7 +261,7 @@ class HostGame {
     for (let g = 0; g < n; g++) {
       const c = nextOf(g, n), o = opts[g];
       if (picks[g] === o.real) { pts[g] += 150 * mult; if (mode !== 'bluff' && made[c]) pts[c] += 100 * mult; }
-      else if (mode === 'bluff' && picks[g] === o.fake) pts[c] += 150 * mult;
+      else if (mode === 'bluff' && picks[g] === o.fake) { pts[c] += 200 * mult; pts[g] -= Math.min(50 * mult, Math.max(0, pl[g].score)); }
     }
     pts.forEach((v, i) => pl[i].score += v);
     this.setStage({ type: 'dReveal', mode, items: items.map(it => it.pub), made, opts: opts.map(o => o.list), real: opts.map(o => o.real), fake: opts.map(o => o.fake), picks, pts, mult });
@@ -338,10 +338,15 @@ class HostGame {
     return best;
   }
   sortQ(cat) { const r = this.draw('sort_' + cat, Q.sort[cat]); const opts = shuffle(r[1]); return { kind: 'sort', text: r[0], options: opts, answer: r[1].map(x => opts.indexOf(x)), top: r[2] || null, cat }; }
-  mcQ(cat) { this.sinceSort = (this.sinceSort ?? 3) + 1; if (this.sinceSort >= 8 && Q.sort && Q.sort[cat] && Q.sort[cat].length && Math.random() < .4) { this.sinceSort = 0; return this.sortQ(cat); } const r = this.draw('mc_' + cat, Q.mc[cat]); const opts = shuffle(r.slice(1)); return { kind: 'mc', text: r[0], options: opts, answer: opts.indexOf(r[1]), cat }; }
+  mcQ(cat) {
+    this.sinceSort = (this.sinceSort ?? 2) + 1;
+    if (this.sinceSort >= 4 && Q.sort && Q.sort[cat] && Q.sort[cat].length && Math.random() < .13) { this.sinceSort = 0; return this.sortQ(cat); }
+    // Schätz-Felder abgewählt: Schätzfragen ab und zu in den normalen Kategorien
+    if (this.s.settings.est === false && Math.random() < .07) { const e = this.draw('est', Q.est); return { kind: 'est', text: e[0], answer: e[1], unit: e[2], cat }; }
+    const r = this.draw('mc_' + cat, Q.mc[cat]); const opts = shuffle(r.slice(1)); return { kind: 'mc', text: r[0], options: opts, answer: opts.indexOf(r[1]), cat }; }
   tfQ() { const r = this.draw('tf', Q.tf); return { kind: 'tf', text: r[0], options: ['Wahr', 'Falsch'], answer: r[1] ? 0 : 1 }; }
   async ask(q, o = {}) {
-    const dur = (o.dur || 15) + (q.kind === 'sort' ? 10 : 0), mult = this.mult(), n = this.np, pl = this.s.players;
+    const dur = Math.max((o.dur || 15) + (q.kind === 'sort' ? 10 : 0), q.kind === 'est' ? 20 : 0), mult = this.mult(), n = this.np, pl = this.s.players;
     const pub = { kind: q.kind, text: q.text, self: q.self, options: q.options, unit: q.unit, subject: q.subject, top: q.top };
     // Handicap: Wer mit 300+ Punkten führt, hat bei Wissensfragen weniger Zeit
     const durs = new Array(n).fill(dur), sc = pl.map(p => p.score), top = Math.max(...sc), second = sc.slice().sort((a, b) => b - a)[1] ?? top;
@@ -439,7 +444,7 @@ class HostGame {
     this.setStage({ type: 'keyGot', p, cat, n });
   }
   async vault(p, cat, idx) {
-    const pl = this.s.players[p], race = this.s.settings.win === 'vault';
+    const pl = this.s.players[p], race = isRace(this.s.settings);
     if (pl.crowns[cat]) {
       await this.intro({ p, field: idx, cat, icon: '👑', title: 'SCHON GEKNACKT', sub: `Dieser Tresor gehört ${pl.name} schon. Bonusfrage!` }, 2000);
       await this.ask(this.mcQ(cat), { dur: 15, mover: p, title: 'Bonusfrage' });
@@ -447,7 +452,7 @@ class HostGame {
     }
     const k = keyCount(pl, cat);
     if (k < KEYS_NEEDED) { await this.keyQuestion(p, cat, idx, `🔒 Verschlossen! ${pl.name} fehlen noch ${KEYS_NEEDED - k} Schlüssel für diesen Tresor. Trostpreis: eine Schlüssel-Frage!`); return; }
-    const need = race ? 3 : 2; // Tresor-Rennen: alle 3 Fragen müssen sitzen
+    const need = vaultNeed(this.s.settings); // Tresor-Rennen: alle 3 Fragen müssen sitzen (Ultimate: 2 von 3)
     await this.intro({ p, field: idx, cat, vaultIntro: true, hasKey: true, icon: CATS[cat].i, title: 'TRESOR!', sub: `${pl.name} steckt alle ${KEYS_NEEDED} 🔑 ins Schloss von „${CATS[cat].n}“. ${need === 3 ? 'Alle 3' : '2 von 3'} Fragen richtig = Krone!` }, 3000);
     let got = 0; const marks = [];
     for (let n = 1; n <= 3; n++) {

@@ -22,8 +22,8 @@ const TILT = 30, MAX_PLAYERS = 4;
 
 /* ---------------- Daten ---------------- */
 const CATS = {
-  welt:     { n: 'Welt & Reisen',          s: 'Welt',     i: '🌍', c: '#22c3ff', d: 'Städte, Länder, Sehenswürdigkeiten & Kultur' },
-  erdkunde: { n: 'Erdkunde',               s: 'Erdkunde', i: '🗺️', c: '#1de9b6', d: 'Hauptstädte, Flüsse, Berge & Kontinente' },
+  welt:     { n: 'Rund um die Welt',       s: 'Welt',     i: '🌍', c: '#22c3ff', d: 'Länder, Städte, Flüsse, Berge, Reisen & Kulturen' },
+  mode:     { n: 'Mode & Style',           s: 'Mode',     i: '👗', c: '#e879f9', d: 'Designer, Marken, Trends, Stoffe & Styling' },
   natur:    { n: 'Tiere & Garten',         s: 'Natur',    i: '🌿', c: '#4ade80', d: 'Tiere, Pflanzen & alles im Garten' },
   koerper:  { n: 'Körper & Gesundheit',    s: 'Körper',   i: '🫀', c: '#ff4d6d', d: 'Organe, Knochen, Medizin & Gesundheit' },
   sport:    { n: 'Sport & Motor',          s: 'Sport',    i: '🏎️', c: '#ff9f1c', d: 'Fragen rund um Sport, Autos & Motorsport' },
@@ -51,7 +51,7 @@ const FT = {
   blitz: { i: '⚡', n: 'Blitzrunde', c: '#fff36b', sub: '5 Wahr-oder-Falsch-Fragen. 5 Sekunden. Kein Nachdenken!', d: '5× Wahr oder Falsch in Sekunden' },
   pair:  { i: '💘', n: 'Wer würde eher?', c: '#ff2e88', sub: "Alle tippen gleichzeitig. Seid ihr euch einig, gibt's Punkte!", d: 'Tippt, wen es trifft – Einigkeit bringt Punkte' },
   mind:  { i: '🧠', n: 'Gedankenleser', c: '#ff6bd6', sub: 'Einer antwortet ehrlich, die anderen lesen seine Gedanken – dann wird getauscht!', d: 'Errate, was dein Gegenüber antwortet' },
-  bluff: { i: '🃏', n: 'Bluffmeister', c: '#ff9f1c', sub: 'Erfinde eine falsche Antwort, die echt klingt – und finde selbst die Wahrheit!', d: 'Falsche Antworten erfinden & die echte finden' },
+  bluff: { i: '🃏', n: 'Bluffmeister', c: '#ff9f1c', sub: 'Erfinde eine Antwort, die echt klingt. Die anderen müssen die richtige finden: Treffer = +150. Fällt jemand auf deinen Bluff rein: du +200, er −50!', d: 'Falsche Antworten erfinden & die echte finden' },
   emoji: { i: '😜', n: 'Emoji-Übersetzer', c: '#ffd60a', sub: 'Stelle deinen Begriff NUR mit Emojis dar – die anderen müssen raten!', d: 'Begriffe nur mit Emojis darstellen' },
   draw:  { i: '✏️', n: 'Kritzel-Kopf', c: '#22d3ff', sub: '20 Sekunden zeichnen – die anderen müssen raten. Schlecht malen erlaubt!', d: 'Zeichnen & raten' },
   surprise: { i: '❓', n: 'Überraschung', c: '#ffffff', sub: 'Niemand weiß, was kommt …', d: 'Zufälliger Spielmodus – lass dich überraschen' },
@@ -111,14 +111,18 @@ function shortestPath(a, b) {
   while (q.length) { const x = q.shift(); if (x === b) break; for (const nb of ADJ[x]) if (!seen.has(nb)) { seen.add(nb); prev[nb] = x; q.push(nb); } }
   const path = [b]; while (path[0] !== a) path.unshift(prev[path[0]]); return path;
 }
-function buildBoard(cats) {
+// Ultimate (turns 0): Spiel endet erst, wenn jemand 3 Tresore hat
+const isUltimate = st => !!st && +st.turns === 0;
+const isRace = st => !!st && (st.win === 'vault' || isUltimate(st));
+const vaultNeed = st => st && st.win === 'vault' && !isUltimate(st) ? 3 : 2;
+function buildBoard(cats, noEst) {
   const k = cats.length, out = new Array(N).fill(null);
   out[0] = { t: 'start' };
   // Schlüsselfelder: mindestens 3 pro Kategorie (genug Chancen für 3 Schlüssel), auf Ring & Wegen verteilt
   const slots = shuffle(RING.filter(i => i !== 0)).concat(shuffle(SPOKES)); // Ring zuerst
   const catTotal = Math.min(slots.length - 7, Math.max(3 * k, 24));
   const per = cats.map((c, i) => Math.floor(catTotal / k) + (i < catTotal % k ? 1 : 0));
-  const POOL = ['pair', 'mind', 'est', 'free', 'bluff', 'emoji', 'draw', 'surprise', 'blitz', 'luck'];
+  const POOL = ['pair', 'mind', 'est', 'free', 'bluff', 'emoji', 'draw', 'surprise', 'blitz', 'luck'].filter(t => !(noEst && t === 'est'));
   const specs = n => { let a = []; while (a.length < n) a = a.concat(shuffle(POOL)); return a.slice(0, n).map(t => ({ t })); };
   const items = cats.flatMap((c, i) => Array.from({ length: per[i] }, () => ({ t: 'cat', c }))).concat(specs(slots.length - catTotal));
   const order = RING.filter(i => i !== 0).concat(SPOKES);
@@ -140,7 +144,9 @@ const HEADS = ['🦊', '🐼', '🐸', '🦄', '🐯', '🐙', '👽', '🤖', '
 const COLORS = ['#ff2e88', '#22d3ff', '#a3ff3c', '#ffd60a', '#ff9f1c', '#b06cff', '#ff4d6d', '#1de9b6'];
 const ACC = {
   hat: [{ v: '' }, { v: '🧢' }, { v: '🎀' }, { v: '🌸' }, { v: '🍄', need: { g: 1 } }, { v: '👒', need: { g: 2 } }, { v: '🎉', need: { g: 2 } }, { v: '🎩', need: { w: 1 } },
-    { v: '🦜', need: { g: 4 } }, { v: '⛑️', need: { g: 5 } }, { v: '🪖', need: { g: 6 } }, { v: '🎓', need: { w: 3 } }, { v: '🧁', need: { g: 8 } }, { v: '🎄', need: { g: 10 } }, { v: '🌈', need: { w: 4 } }, { v: '👑', need: { w: 5 } }],
+    { v: '🦜', need: { g: 4 } }, { v: '⛑️', need: { g: 5 } }, { v: '🪖', need: { g: 6 } }, { v: '🎓', need: { w: 3 } }, { v: '🧁', need: { g: 8 } }, { v: '🎄', need: { g: 10 } }, { v: '🌈', need: { w: 4 } }, { v: '👑', need: { w: 5 } },
+    { v: '🍕' }, { v: '🐙' }, { v: '🦆' }, { v: '🍉', need: { g: 1 } }, { v: '🌵', need: { g: 2 } }, { v: '🧀', need: { g: 3 } }, { v: '🦖', need: { g: 3 } }, { v: '🍔', need: { g: 4 } },
+    { v: '🐔', need: { g: 5 } }, { v: '🍍', need: { g: 6 } }, { v: '🛸', need: { g: 7 } }, { v: '🪩', need: { g: 8 } }, { v: '🎃', need: { g: 9 } }, { v: '🦩', need: { g: 11 } }, { v: '🌋', need: { w: 2 } }, { v: '🦄', need: { w: 6 } }, { v: '🧠', need: { w: 8 } }],
   glasses: [{ v: '' }, { v: '👓' }, { v: '🕶️', need: { w: 1 } }, { v: '🥽', need: { g: 3 } }, { v: '🤿', need: { g: 6 } }, { v: '👁️', need: { w: 3 } }],
   aura: [{ v: '' }, { v: '🎵' }, { v: '🍀', need: { g: 1 } }, { v: '🫧', need: { g: 2 } }, { v: '💖', need: { g: 3 } }, { v: '✨', need: { w: 2 } }, { v: '⭐', need: { g: 5 } }, { v: '❄️', need: { g: 7 } },
     { v: '🦋', need: { w: 3 } }, { v: '🔥', need: { w: 4 } }, { v: '💸', need: { w: 5 } }, { v: '⚡', need: { g: 10 } }, { v: '🌈', need: { w: 7 } }, { v: '👑', need: { w: 10 } }],
@@ -236,7 +242,7 @@ function figureHTML(p, cls = '') {
 
 /* ---------------- Sound ---------------- */
 const Sound = {
-  ctx: null, on: store.get('kn_sound', true) !== false,
+  ctx: null, on: store.get('kn_sound2', false) === true, // Ton standardmäßig aus – in den Einstellungen einschaltbar
   init() { if (this.ctx) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nbuf = b; } catch (e) {} },
   wake(extra = 0) {
     const c = this.ctx; if (!c) return;
@@ -448,7 +454,7 @@ class HostGame {
     const saved = store.get('kn_settings', null);
     const settings = Object.assign({ turns: 10, mode: 'all', custom: CAT_KEYS.slice(), relation: 'love', win: 'points', dice: 'classic', theme: 'neon' }, saved || {});
     const cats = resolveCats(settings);
-    this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
+    this.s = { phase: 'lobby', code, players: [newPlayer(P, 0)], settings, cats, fields: buildBoard(cats, settings.est === false), turn: 0, turnNo: 0, totalTurns: 20, final: false, lastDice: [3, 5], stage: { id: 0, type: 'lobby' }, toast: null, online: false, gameId: '', chat: [] };
   }
   get np() { return this.s.players.length; }
   attach(transport) {
@@ -458,10 +464,10 @@ class HostGame {
     this.resendIv = setInterval(() => {
       const t = this.t; if (!t || t.destroyed) { clearInterval(this.resendIv); return; }
       const rev = this.s.rev || 0, now = Date.now();
-      if (now - (this.lastSend || 0) < 700) return;
+      if (now - (this.lastSend || 0) < 500) return;
       const behind = this.s.players.some((p, k) => k > 0 && p.connected && p.pid !== 'bot' && (this.acks[p.pid] || 0) < rev);
       if (behind) { this.lastSend = now; t.send({ t: 'state', s: this.payload() }); }
-    }, 400);
+    }, 250);
   }
   payload() { const s = JSON.parse(JSON.stringify(this.s)); s.stage.elapsed = Date.now() - (this.stageT0 || Date.now()); return s; }
   push() { this.s.rev = (this.s.rev || 0) + 1; const s = this.payload(); this.lastSend = Date.now(); this.t && this.t.send({ t: 'state', s }); onState(s); }
@@ -550,7 +556,7 @@ class HostGame {
           Object.assign(this.s.settings, pt);
           store.set('kn_settings', this.s.settings);
           this.s.cats = resolveCats(this.s.settings);
-          if (this.s.cats.length >= 3 && (a.patch.mode || a.patch.custom)) this.s.fields = buildBoard(this.s.cats);
+          if (this.s.cats.length >= 3 && (a.patch.mode || a.patch.custom || 'est' in a.patch)) this.s.fields = buildBoard(this.s.cats, this.s.settings.est === false);
           this.push();
         } break;
       case 'kick': if (i === 0 && this.s.phase === 'lobby' && a.i > 0 && this.s.players[a.i]) { const p = this.s.players.splice(a.i, 1)[0]; this.t && this.t.send({ t: 'full', pid: p.pid }); this.push(); } break;
@@ -566,16 +572,16 @@ class HostGame {
     this.s.winner = null; this.s.winBy = null;
     this.s.cats = resolveCats(this.s.settings);
     this.pools = buildPools(this.s.settings.relation); this.cbCool = new Array(this.np).fill(0);
-    Object.assign(this.s, { phase: 'game', streak: 0, fields: buildBoard(this.s.cats), turn: rand(this.np), turnNo: 0, totalTurns: this.s.settings.turns * this.np, final: false, gameId: Date.now().toString(36) + rand(1e6) });
+    Object.assign(this.s, { phase: 'game', streak: 0, fields: buildBoard(this.s.cats, this.s.settings.est === false), turn: rand(this.np), turnNo: 0, totalTurns: isUltimate(this.s.settings) ? 0 : this.s.settings.turns * this.np, final: false, gameId: Date.now().toString(36) + rand(1e6) });
     this.run(this.runId).catch(e => console.error(e));
   }
-  raceWon() { return this.s.settings.win === 'vault' ? this.s.players.findIndex(p => crownCount(p) >= VAULT_GOAL) : -1; }
+  raceWon() { return isRace(this.s.settings) ? this.s.players.findIndex(p => crownCount(p) >= VAULT_GOAL) : -1; }
   async run(runId) {
     while (runId === this.runId) {
       const pl = this.s.players;
-      if (this.s.winner != null || this.s.turnNo >= this.s.totalTurns || pl.some(p => crownCount(p) === this.s.cats.length)) break;
+      if (this.s.winner != null || (this.s.totalTurns && this.s.turnNo >= this.s.totalTurns) || pl.some(p => crownCount(p) === this.s.cats.length)) break;
       const wasFinal = this.s.final;
-      this.s.final = this.s.turnNo >= this.s.totalTurns - this.np;
+      this.s.final = !!this.s.totalTurns && this.s.turnNo >= this.s.totalTurns - this.np;
       if (this.s.final && !wasFinal) this.toast('🔥 FINALE! Ab jetzt doppelte Punkte!');
       const p = this.s.turn; this.extraTurn = false;
       if (!pl[p].connected) { this.s.turnNo++; this.s.turn = nextOf(p, this.np); continue; } // Offline-Spieler überspringen
@@ -623,7 +629,7 @@ class HostGame {
     const f = this.s.fields[idx], pl = this.s.players[p], t = forceT || f.t;
     switch (t) {
       case 'surprise': {
-        const pool = ['blitz', 'est', 'pair', 'mind', 'free', 'bluff', 'emoji', 'draw', 'luck'], pick = pool[rand(pool.length)];
+        const pool = ['blitz', 'est', 'pair', 'mind', 'free', 'bluff', 'emoji', 'draw', 'luck'].filter(t => !(t === 'est' && this.s.settings.est === false)), pick = pool[rand(pool.length)];
         this.setStage({ type: 'surprise', p, field: idx, items: pool.map(x => FT[x].i + ' ' + FT[x].n), pick: pool.indexOf(pick) });
         await sleep(3400);
         await this.resolve(p, idx, pick); break;
@@ -695,7 +701,7 @@ class HostGame {
     for (let g = 0; g < n; g++) {
       const c = nextOf(g, n), o = opts[g];
       if (picks[g] === o.real) { pts[g] += 150 * mult; if (mode !== 'bluff' && made[c]) pts[c] += 100 * mult; }
-      else if (mode === 'bluff' && picks[g] === o.fake) pts[c] += 150 * mult;
+      else if (mode === 'bluff' && picks[g] === o.fake) { pts[c] += 200 * mult; pts[g] -= Math.min(50 * mult, Math.max(0, pl[g].score)); }
     }
     pts.forEach((v, i) => pl[i].score += v);
     this.setStage({ type: 'dReveal', mode, items: items.map(it => it.pub), made, opts: opts.map(o => o.list), real: opts.map(o => o.real), fake: opts.map(o => o.fake), picks, pts, mult });
@@ -772,10 +778,15 @@ class HostGame {
     return best;
   }
   sortQ(cat) { const r = this.draw('sort_' + cat, Q.sort[cat]); const opts = shuffle(r[1]); return { kind: 'sort', text: r[0], options: opts, answer: r[1].map(x => opts.indexOf(x)), top: r[2] || null, cat }; }
-  mcQ(cat) { this.sinceSort = (this.sinceSort ?? 3) + 1; if (this.sinceSort >= 8 && Q.sort && Q.sort[cat] && Q.sort[cat].length && Math.random() < .4) { this.sinceSort = 0; return this.sortQ(cat); } const r = this.draw('mc_' + cat, Q.mc[cat]); const opts = shuffle(r.slice(1)); return { kind: 'mc', text: r[0], options: opts, answer: opts.indexOf(r[1]), cat }; }
+  mcQ(cat) {
+    this.sinceSort = (this.sinceSort ?? 2) + 1;
+    if (this.sinceSort >= 4 && Q.sort && Q.sort[cat] && Q.sort[cat].length && Math.random() < .13) { this.sinceSort = 0; return this.sortQ(cat); }
+    // Schätz-Felder abgewählt: Schätzfragen ab und zu in den normalen Kategorien
+    if (this.s.settings.est === false && Math.random() < .07) { const e = this.draw('est', Q.est); return { kind: 'est', text: e[0], answer: e[1], unit: e[2], cat }; }
+    const r = this.draw('mc_' + cat, Q.mc[cat]); const opts = shuffle(r.slice(1)); return { kind: 'mc', text: r[0], options: opts, answer: opts.indexOf(r[1]), cat }; }
   tfQ() { const r = this.draw('tf', Q.tf); return { kind: 'tf', text: r[0], options: ['Wahr', 'Falsch'], answer: r[1] ? 0 : 1 }; }
   async ask(q, o = {}) {
-    const dur = (o.dur || 15) + (q.kind === 'sort' ? 10 : 0), mult = this.mult(), n = this.np, pl = this.s.players;
+    const dur = Math.max((o.dur || 15) + (q.kind === 'sort' ? 10 : 0), q.kind === 'est' ? 20 : 0), mult = this.mult(), n = this.np, pl = this.s.players;
     const pub = { kind: q.kind, text: q.text, self: q.self, options: q.options, unit: q.unit, subject: q.subject, top: q.top };
     // Handicap: Wer mit 300+ Punkten führt, hat bei Wissensfragen weniger Zeit
     const durs = new Array(n).fill(dur), sc = pl.map(p => p.score), top = Math.max(...sc), second = sc.slice().sort((a, b) => b - a)[1] ?? top;
@@ -873,7 +884,7 @@ class HostGame {
     this.setStage({ type: 'keyGot', p, cat, n });
   }
   async vault(p, cat, idx) {
-    const pl = this.s.players[p], race = this.s.settings.win === 'vault';
+    const pl = this.s.players[p], race = isRace(this.s.settings);
     if (pl.crowns[cat]) {
       await this.intro({ p, field: idx, cat, icon: '👑', title: 'SCHON GEKNACKT', sub: `Dieser Tresor gehört ${pl.name} schon. Bonusfrage!` }, 2000);
       await this.ask(this.mcQ(cat), { dur: 15, mover: p, title: 'Bonusfrage' });
@@ -881,7 +892,7 @@ class HostGame {
     }
     const k = keyCount(pl, cat);
     if (k < KEYS_NEEDED) { await this.keyQuestion(p, cat, idx, `🔒 Verschlossen! ${pl.name} fehlen noch ${KEYS_NEEDED - k} Schlüssel für diesen Tresor. Trostpreis: eine Schlüssel-Frage!`); return; }
-    const need = race ? 3 : 2; // Tresor-Rennen: alle 3 Fragen müssen sitzen
+    const need = vaultNeed(this.s.settings); // Tresor-Rennen: alle 3 Fragen müssen sitzen (Ultimate: 2 von 3)
     await this.intro({ p, field: idx, cat, vaultIntro: true, hasKey: true, icon: CATS[cat].i, title: 'TRESOR!', sub: `${pl.name} steckt alle ${KEYS_NEEDED} 🔑 ins Schloss von „${CATS[cat].n}“. ${need === 3 ? 'Alle 3' : '2 von 3'} Fragen richtig = Krone!` }, 3000);
     let got = 0; const marks = [];
     for (let n = 1; n <= 3; n++) {
@@ -1063,7 +1074,7 @@ const logoHTML = (cls = '') => `<div class="logo ${cls}">${'KOPFNUSS'.split('').
 
 function showSplash() {
   const el = setScreen('splash', `<div class="rays"></div><div class="nut"><span class="xhat"></span>🧠</div>${logoHTML()}<div><span class="tagline">Das Quiz-Duell für 2–4</span></div><div class="spacer" style="flex:0 0 30px"></div><div class="tap">👆 Tippen zum Starten</div>`);
-  el.addEventListener('click', () => { Sound.init(); Sound.whoosh(); const code = (PARAMS.get('join') || '').toUpperCase(); code && P.name ? showJoin(code) : showHome(); }, { once: true });
+  el.addEventListener('click', () => { Sound.init(); Sound.whoosh(); const code = (PARAMS.get('join') || '').toUpperCase(); const go = () => code ? showJoin(code) : showHome(); if (!P.name) showCreator(true, go); else go(); }, { once: true });
 }
 
 function statsHTML() {
@@ -1088,7 +1099,7 @@ function statsHTML() {
 
 function showHome() {
   const el = setScreen('home', `
-    <div class="topbar"><button class="iconbtn" id="snd">${Sound.on ? '🔊' : '🔇'}</button><button class="iconbtn" id="prefs">⚙️</button><div class="spacer"></div><button class="iconbtn" id="rules">❓</button></div>
+    <div class="topbar"><button class="iconbtn" id="prefs">⚙️</button><div class="spacer"></div><button class="iconbtn" id="rules">❓</button></div>
     ${logoHTML('small')}
     <div class="center" style="margin:6px 0 14px"><span class="tagline">Wer ist schneller im Kopf?</span></div>
     <div class="card me-card">
@@ -1102,18 +1113,15 @@ function showHome() {
     <div class="col" style="margin:14px 0">
       <button class="btn" id="host">🎮 Spiel erstellen <small class="bsub">2–4 Spieler</small></button>
       <button class="btn cyan" id="join">🔑 Mit Code beitreten</button>
-      <button class="btn ghost" id="bot">🤖 Übungsspiel gegen den Computer</button>
     </div>
     ${statsHTML()}
     <div style="height:10px;flex:none"></div>`);
-  $('#snd', el).onclick = e => { Sound.on = !Sound.on; store.set('kn_sound', Sound.on); e.currentTarget.textContent = Sound.on ? '🔊' : '🔇'; Sound.click(); };
   $('#prefs', el).onclick = showPrefs;
   $('#rules', el).onclick = showRules;
   $('#edit', el).onclick = () => { Sound.click(); showCreator(); };
   const need = () => { if (!P.name) { showCreator(true); return false; } return true; };
   $('#host', el).onclick = () => { Sound.click(); if (need()) startHost(); };
   $('#join', el).onclick = () => { Sound.click(); if (need()) showJoin(''); };
-  $('#bot', el).onclick = () => { Sound.click(); if (need()) startBot(); };
 }
 function showPrefs() {
   Sound.click();
@@ -1121,12 +1129,16 @@ function showPrefs() {
   const panel = openSheet(`<div class="qhead"><span class="pill" style="--cc:var(--cyan)">⚙️ Einstellungen</span><div class="spacer"></div><button class="iconbtn" id="closeP">✕</button></div>
     ${row('names', 'Namen unter den Emojis', 'Bei der Auflösung steht klein der Name unter jedem Spieler-Emoji')}
     ${row('xmas', '🎄 Weihnachts-Look', 'Leichter Schneefall im Hintergrund & Mütze fürs Hirn')}
-    <button class="btn" id="okP" style="margin-top:16px">Fertig</button>`, '#22d3ff');
+    <div class="prefrow"><div><b>🔊 Ton</b><small>Sounds & Effekte im Spiel</small></div><button class="toggle ${Sound.on ? 'on' : ''}" id="sndT"><i></i></button></div>
+    <button class="btn ghost" id="solo" style="margin-top:14px">🤖 Solo gegen Computer</button>
+    <button class="btn" id="okP" style="margin-top:10px">Fertig</button>`, '#22d3ff');
+  $('#sndT', panel).onclick = e => { Sound.on = !Sound.on; store.set('kn_sound2', Sound.on); e.currentTarget.classList.toggle('on', Sound.on); if (Sound.on) { Sound.init(); Sound.click(); } };
+  $('#solo', panel).onclick = () => { closeSheet(); if (!P.name) { showCreator(true); return; } startBot(); };
   $$('.toggle', panel).forEach(b => b.onclick = () => { const k = b.dataset.k; PREFS[k] = !PREFS[k]; store.set('kn_prefs', PREFS); b.classList.toggle('on', PREFS[k]); Sound.click(); if (k === 'xmas') applyXmas(); });
   $('#closeP').onclick = $('#okP').onclick = () => { Sound.click(); closeSheet(); };
 }
 
-function showCreator(nameMissing) {
+function showCreator(nameMissing, after) {
   const el = setScreen('creator', `
     <div class="topbar"><button class="iconbtn" id="back">←</button><div class="spacer"></div><span class="label">Figur basteln</span><div class="spacer"></div><span style="width:44px"></span></div>
     <div class="podium-prev"><div class="spot"></div><div id="prev">${figureHTML(P, 'idle big')}</div></div>
@@ -1161,8 +1173,8 @@ function showCreator(nameMissing) {
   $('#ownok', el).onclick = takeOwn; own.addEventListener('keydown', e => { if (e.key === 'Enter') takeOwn(); });
   $$('.color', el).forEach(b => b.onclick = () => { Sound.click(); P.color = b.dataset.c; saveProfile(); $$('.color', el).forEach(x => x.classList.toggle('sel', x === b)); redraw(); });
   $$('.acc', el).forEach(b => b.onclick = () => { Sound.click(); const k = b.dataset.k; P[k] = b.dataset.v; saveProfile(); $$(`.acc[data-k="${k}"]`, el).forEach(x => x.classList.toggle('sel', x === b)); redraw(); });
-  const done = () => { if (!P.name) { name.focus(); name.style.boxShadow = '0 0 0 4px var(--pink)'; vibrate(80); return; } name.blur(); Sound.ok(); showHome(); };
-  $('#done', el).onclick = done; $('#back', el).onclick = () => { Sound.click(); name.blur(); showHome(); };
+  const done = () => { if (!P.name) { name.focus(); name.style.boxShadow = '0 0 0 4px var(--pink)'; vibrate(80); return; } name.blur(); Sound.ok(); P.made = true; saveProfile(); after ? after() : showHome(); };
+  $('#done', el).onclick = done; $('#back', el).onclick = () => { Sound.click(); name.blur(); if (!P.name) { done(); return; } after ? after() : showHome(); };
 }
 
 function showRules() {
@@ -1174,7 +1186,9 @@ function showRules() {
     <h3>🏛️ Tresorraum</h3><p>Erst mit ${KEYS_NEEDED}🔑 einer Kategorie darfst du hinein. Am passenden Tresor gibt es 3 Fragen: <b>2 richtig</b> (im Tresor-Rennen: <b>alle 3</b>) = 👑 Krone + 300 Punkte.</p>
     <h3>🎉 Sonderfelder</h3><p><b>⚡ Blitzrunde</b> · <b>🎯 Schätz-Duell</b> · <b>💘 Wer würde eher?</b> · <b>🧠 Gedankenleser</b> · <b>🃏 Bluffmeister</b> · <b>😜 Emoji-Übersetzer</b> · <b>✏️ Kritzel-Kopf</b> · <b>🤪 Quatsch-Runde</b> · <b>🎰 Glücksrad</b> · <b>❓ Überraschung</b>.</p>
     <h3>🔥 Serie, Handicap & Comeback</h3><p>3 Übereinstimmungen in Folge bringen Bonuspunkte. Wer deutlich führt, hat bei Wissensfragen weniger Zeit. Wer 400+ Punkte hinten liegt, kann eine <b>Comeback-Risikorunde</b> wagen.</p>
-    <h3>🏆 Sieg</h3><p><b>Punkte-Sieg:</b> Nach 6 bis 50 Runden gewinnt, wer die meisten Punkte hat – die letzte Runde zählt doppelt. <b>Tresor-Rennen:</b> Wer zuerst <b>${VAULT_GOAL} Tresore knackt</b>, gewinnt sofort.</p>
+    <h3>🏆 Sieg</h3><p><b>Punkte-Sieg:</b> Nach 6 bis 50 Runden gewinnt, wer die meisten Punkte hat – die letzte Runde zählt doppelt. <b>Tresor-Rennen:</b> Wer zuerst <b>${VAULT_GOAL} Tresore knackt</b> (je 3 von 3), gewinnt sofort. <b>♾️ Ultimate:</b> Keine Rundenzahl – Schluss ist erst, wenn jemand ${VAULT_GOAL} Tresore hat (je 2 von 3).</p>
+    <h3>🃏 Bluffmeister</h3><p>Erfinde eine Antwort, die echt klingt. Die anderen sollen die <b>richtige</b> Antwort finden: Treffer = +150. Fällt jemand auf deinen Bluff rein, bekommst <b>du +200</b> und er verliert 50.</p>
+    <h3>🎯 Schätzfragen</h3><p>In der Lobby an- oder abwählbar. Abgewählt gibt es keine Schätz-Felder, dafür ab und zu eine Schätzfrage in den Kategorien.</p>
     <button class="btn" id="okR" style="margin-top:16px">Alles klar!</button></div>`, '#ffd60a');
   $('#closeR', panel).onclick = $('#okR', panel).onclick = () => { Sound.click(); closeSheet(); };
 }
@@ -1351,12 +1365,13 @@ function renderLobby(s) {
       <div class="seg two">${[['love', '💘 Verliebt', 'Mit Pärchen- & heißen Fragen'], ['friends', '🤝 Freunde', 'Ohne Romantik-Fragen']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
       <div class="label">Kategorien</div>
       <div class="seg">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" class="${st.mode === k ? 'sel' : ''}" ${dis}>${m.i} ${m.n}<small>${m.d}</small></button>`).join('')}</div>
-      <div class="chips">${chips}</div>
+      <div class="chips">${chips}<button class="chip ${st.est !== false ? 'on' : ''}" data-est="1" style="--cc:#22d3ff" ${dis}>🎯 Schätzfragen</button></div>
+      <small class="muted" style="font-weight:700">${st.est !== false ? '🎯 Schätz-Felder liegen auf dem Brett.' : '🎯 Keine Schätz-Felder – dafür ab und zu eine Schätzfrage in den Kategorien.'}</small>
       ${catsOk ? '' : '<div class="center" style="color:var(--pink);font-weight:900">Mindestens 3 Kategorien wählen!</div>'}
       <div class="label">Spiellänge</div>
-      <div class="seg">${[[6, 'Quickie', '~5 Min'], [10, 'Normal', '~10 Min'], [15, 'Lang', '~15 Min'], [25, 'Marathon', '~25 Min'], [50, 'Mega', '~45 Min']].map(([v, n, d]) => `<button data-t="${v}" class="${st.turns === v ? 'sel' : ''}" ${dis}>${n}<small>${v} Runden · ${d}</small></button>`).join('')}</div>
+      <div class="seg">${[[6, 'Quickie', '~5 Min'], [10, 'Normal', '~10 Min'], [15, 'Lang', '~15 Min'], [25, 'Marathon', '~25 Min'], [50, 'Mega', '~45 Min'], [0, '♾️ Ultimate', 'bis einer 3 Tresore hat']].map(([v, n, d]) => `<button data-t="${v}" class="${+st.turns === v ? 'sel' : ''}" ${dis}>${n}<small>${v ? v + ' Runden · ' : ''}${d}</small></button>`).join('')}</div>
       <div class="label">Wer gewinnt?</div>
-      <div class="seg two">${[['points', '🏆 Punkte-Sieg', 'Meiste Punkte nach allen Runden'], ['vault', '🔐 Tresor-Rennen', `Zuerst ${VAULT_GOAL} Tresore knacken`]].map(([k, n, d]) => `<button data-win="${k}" class="${(st.win || 'points') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
+      ${isUltimate(st) ? `<div class="card center" style="font-weight:800;font-size:14px">♾️ Ultimate: Wer zuerst ${VAULT_GOAL} Tresore knackt (je 2 von 3 richtig), gewinnt.</div>` : `<div class="seg two">${[['points', '🏆 Punkte-Sieg', 'Meiste Punkte nach allen Runden'], ['vault', '🔐 Tresor-Rennen', `Zuerst ${VAULT_GOAL} Tresore knacken`]].map(([k, n, d]) => `<button data-win="${k}" class="${(st.win || 'points') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>`}
       <div class="label">Würfel-Design</div>
       <div class="chips">${Object.entries(DICE).map(([k, n]) => `<button class="chip look ${(st.dice || 'classic') === k ? 'on' : ''}" data-dice="${k}" ${dis}>${n}</button>`).join('')}</div>
       <div class="label">Hintergrund & Spielfeld</div>
@@ -1379,6 +1394,7 @@ function renderLobby(s) {
     $$('[data-mode]', el).forEach(b => b.onclick = () => set({ mode: b.dataset.mode }));
     $$('[data-rel]', el).forEach(b => b.onclick = () => set({ relation: b.dataset.rel }));
     $$('[data-win]', el).forEach(b => b.onclick = () => set({ win: b.dataset.win }));
+    $$('[data-est]', el).forEach(b => b.onclick = () => set({ est: st.est === false }));
     $$('[data-dice]', el).forEach(b => b.onclick = () => { lookPreview('dice', b.dataset.dice); set({ dice: b.dataset.dice }); });
     $$('[data-theme]', el).forEach(b => b.onclick = () => { lookPreview('theme', b.dataset.theme); set({ theme: b.dataset.theme }); });
     $$('[data-kick]', el).forEach(b => b.onclick = () => { if (confirm('Spieler aus der Lobby entfernen?')) act({ type: 'kick', i: +b.dataset.kick }); });
@@ -1594,7 +1610,7 @@ async function animateMove(st) {
 }
 
 function updateHud(s) {
-  const race = s.settings && s.settings.win === 'vault';
+  const race = isRace(s.settings);
   const order = [C.me].concat(s.players.map((_, i) => i).filter(i => i !== C.me));
   const hud = $('#hud'); if (!hud) return;
   const old = {}; $$('.pchip', hud).forEach(c => old[c.dataset.i] = +c.dataset.score);
@@ -1604,7 +1620,7 @@ function updateHud(s) {
     return `<div class="pchip ${s.turn === i && s.stage.type !== 'end' ? 'active' : ''} ${pl.connected ? '' : 'offline'}" data-i="${i}" data-score="${pl.score}" style="--pc:${pl.color}">
       <span class="pa">${esc(pl.head)}</span><span class="pinfo"><span class="pn">${esc(pl.name)}${i === C.me ? ' ·du' : ''}</span><span class="ps">${pl.score}</span></span>
       ${race ? `<span class="pcr">🏆${cr}/${VAULT_GOAL}</span>` : cr ? `<span class="pcr">👑${cr}</span>` : ''}</div>`;
-  }).join('') + `<div class="round" id="round"><small>Runde</small><b>${Math.min(Math.floor(s.turnNo / s.players.length) + 1, s.totalTurns / s.players.length)}/${s.totalTurns / s.players.length}</b>${s.final ? '<span class="fin">x2</span>' : ''}</div>`;
+  }).join('') + `<div class="round" id="round"><small>Runde</small><b>${s.totalTurns ? `${Math.min(Math.floor(s.turnNo / s.players.length) + 1, s.totalTurns / s.players.length)}/${s.totalTurns / s.players.length}` : `${Math.floor(s.turnNo / s.players.length) + 1}/∞`}</b>${s.final ? '<span class="fin">x2</span>' : ''}</div>`;
   $$('.pchip', hud).forEach(c => { const o = old[c.dataset.i], v = +c.dataset.score; if (o != null && o !== v) countUp(c.querySelector('.ps'), o, v); });
   $('#round', hud).onclick = () => { if (confirm('Spiel wirklich verlassen?')) leaveGame(); };
   // Schlüssel-Leiste (antippen = Details)
@@ -1631,6 +1647,8 @@ function updateHud(s) {
     }
     if (NODES[i].zone === 'hub') el.classList.toggle('gated', !canEnterVaults(L) && NODES[L.pos] && NODES[L.pos].zone !== 'hub');
   });
+  const bd = $('#board'); if (bd) bd.classList.toggle('vr-open', canEnterVaults(L));
+  const lab = $('.vr-label'); if (lab) lab.textContent = canEnterVaults(L) ? 'OFFEN' : 'TRESOR';
 }
 function countUp(el, from, to) {
   if (!el) return;
@@ -1663,11 +1681,12 @@ function optLabel(o, s, me) {
   const f = s.fields[o.to], pl = s.players[me];
   let what, sub = '';
   const k = f.c ? keyCount(pl, f.c) : 0;
-  if (f.t === 'vault') { what = `🔐 ${CATS[f.c].s}-Tresor`; sub = pl.crowns[f.c] ? '👑 schon deiner' : k >= KEYS_NEEDED ? '🔑🔑🔑 bereit!' : `<i class="warn">${k}/${KEYS_NEEDED} 🔑 – zu wenig</i>`; }
-  else if (f.t === 'cat') { what = `${CATS[f.c].i} ${CATS[f.c].s}`; sub = k >= KEYS_NEEDED || pl.crowns[f.c] ? 'Punkte-Duell' : `🔑 ${k}/${KEYS_NEEDED} → ${k + 1}`; }
-  else if (f.t === 'start') { what = '🚀 Start'; sub = '+150 Punkte'; }
-  else { what = `${FT[f.t].i} ${FT[f.t].n}`; }
-  return `<span class="dir">${o.steps}</span><span class="what"><b>${what}</b>${sub ? `<em>${sub}</em>` : ''}</span>`;
+  let icon;
+  if (f.t === 'vault') { icon = '🔐'; what = `${CATS[f.c].s}-Tresor`; sub = pl.crowns[f.c] ? '👑 schon deiner' : k >= KEYS_NEEDED ? '🔑 3/3 bereit!' : `<i class="warn">🔑 ${k}/${KEYS_NEEDED} – zu wenig</i>`; }
+  else if (f.t === 'cat') { icon = CATS[f.c].i; what = CATS[f.c].s; sub = pl.crowns[f.c] ? '👑 geknackt' : k >= KEYS_NEEDED ? '🔑 3/3 – ab zum Tresor' : `🔑 ${k}/${KEYS_NEEDED}`; }
+  else if (f.t === 'start') { icon = '🚀'; what = 'Start'; sub = '+150 Punkte'; }
+  else { icon = FT[f.t].i; what = FT[f.t].n; }
+  return `<span class="dir">${o.steps}</span><span class="ci">${icon}</span><span class="what"><b>${what}</b>${sub ? `<em>${sub}</em>` : ''}</span>`;
 }
 function openDrawer(html) {
   let d = $('#drawer');
@@ -1715,7 +1734,7 @@ function enterStage(st, s) {
           f.insertAdjacentHTML('beforeend', `<span class="marker"><b>${o.steps}</b></span>`);
         });
         if (mine) {
-          const n = st.opts.length, cols = n > 8 ? 3 : 2;
+          const n = st.opts.length, cols = n > 4 ? 3 : 2;
           const d = openDrawer(`<div class="dhead">🎲 ${st.dice[0]} & ${st.dice[1]}${pasch ? ' · PASCH!' : ''} – wohin?</div><div class="tgrid c${cols}">${st.opts.map((o, i) => `<button class="tbtn" data-i="${i}">${optLabel(o, C.s, C.me)}</button>`).join('')}</div><div class="dhint">…oder tippe direkt auf ein leuchtendes Feld</div>`);
           $$('.tbtn', d).forEach(b => b.onclick = () => choose(+b.dataset.i));
           setAction(`<div class="waitbar">👇 Ziel wählen</div>`);
@@ -1863,7 +1882,7 @@ function optsHTML(st) {
   if (q.kind === 'who') return `<div class="opts who2 n${NP()}" id="opts">${C.s.players.map((p, i) => `<button class="opt" data-v="${i}" style="--pc:${p.color}"><span class="whofig">${figureHTML(p)}</span><span class="wname">${esc(p.name)}</span><span class="who"></span></button>`).join('')}</div>`;
   if (q.kind === 'sort') return `<div class="sorthint">👆 Tippe der Reihe nach – <b>1 = ${esc(q.top || 'ganz oben')}</b>. Nochmal tippen = zurücknehmen.</div><div class="opts sortopts" id="opts">${q.options.map((o, i) => `<button class="opt" data-v="${i}"><span class="k rk"></span><span class="ot">${esc(o)}</span></button>`).join('')}</div>`;
   const keys = ['A', 'B', 'C', 'D'];
-  return `<div class="opts ${q.kind === 'tf' ? 'tf' : ''}" id="opts">${q.options.map((o, i) => `<button class="opt" data-v="${i}"><span class="k">${keys[i]}</span><span class="ot">${q.kind === 'tf' ? (i === 0 ? '✅<br>' : '❌<br>') : ''}${esc(o)}</span><span class="who"></span></button>`).join('')}</div>`;
+  return `<div class="opts np${NP()} ${q.kind === 'tf' ? 'tf' : ''}" id="opts">${q.options.map((o, i) => `<button class="opt" data-v="${i}"><span class="k">${keys[i]}</span><span class="ot">${q.kind === 'tf' ? (i === 0 ? '✅<br>' : '❌<br>') : ''}${esc(o)}</span><span class="who"></span></button>`).join('')}</div>`;
 }
 // Emoji-Marke eines Spielers auf einer Antwort (Name klein darunter, abschaltbar)
 const whoMark = p => `<span class="wb" style="--pc:${p.color}"><i>${esc(p.head)}</i>${PREFS.names ? `<small>${esc(p.name)}</small>` : ''}</span>`;
@@ -2028,7 +2047,7 @@ function renderVaultResult(st, s) {
     <h2 style="--cc:${st.success ? 'var(--lime)' : 'var(--red)'}">${st.success ? 'GEKNACKT!' : 'BLEIBT ZU!'}</h2>
     <div class="pips">${[0, 1, 2].map(i => `<i class="${st.marks[i] === 1 ? 'ok' : st.marks[i] === 0 ? 'no' : ''}"></i>`).join('')}</div>
     <p>${st.success ? `${esc(p.name)} holt sich die Krone „${esc(c.n)}“ und <b>+${st.bonus}</b> Punkte!` : `${esc(p.name)} hatte ${st.got} von ${st.need} nötigen richtigen Antworten.${p.keys[st.cat] ? ' Die Schlüssel bleiben erhalten – nächster Versuch! 🔑' : ''}`}</p>
-    ${s.settings.win === 'vault' ? `<p class="muted">🏆 Tresor-Rennen: ${esc(p.name)} hat ${crownCount(p)}/${VAULT_GOAL} Tresore</p>` : ''}
+    ${isRace(s.settings) ? `<p class="muted">🏆 Tresor-Rennen: ${esc(p.name)} hat ${crownCount(p)}/${VAULT_GOAL} Tresore</p>` : ''}
     </div>${nextBtn()}`, c.c);
   if (st.success) { Sound.fanfare(); burst(mine ? 120 : 60); vibrate([50, 50, 50, 50, 200]); } else { Sound.sad(); vibrate(200); }
   wireNext(panel, st);

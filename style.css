@@ -808,3 +808,73 @@ body[data-scr="lobby"] .blob,body[data-scr="home"] .blob{animation:none!importan
   #app,#chatbtn,#chatpanel,#chatpop,#snow{visibility:hidden;}
 }
 @keyframes rotHint{0%,30%{transform:rotate(-90deg);}60%,100%{transform:rotate(0);}}
+
+/* ---------- v8: Feldauswahl, Ergebnisse, Tresor, Schärfe ---------- */
+.board{will-change:transform;}
+/* Auswahl: Karten statt Zeilen – passen immer nebeneinander */
+#drawer .tgrid{display:grid;gap:8px;}
+#drawer .tgrid.c2{grid-template-columns:repeat(2,minmax(0,1fr));}
+#drawer .tgrid.c3{grid-template-columns:repeat(3,minmax(0,1fr));}
+#drawer .tbtn{position:relative;min-width:0;width:100%;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;padding:10px 4px 8px;min-height:92px;}
+#drawer .tbtn .dir{position:absolute;top:4px;left:4px;font-size:12px;min-width:0;padding:1px 6px;border-radius:7px;}
+#drawer .tbtn .ci{font-size:30px;line-height:1;filter:drop-shadow(0 2px 0 rgba(0,0,0,.25));}
+#drawer .tbtn .what{align-items:center;min-width:0;max-width:100%;}
+#drawer .tbtn .what b{font-size:15px;line-height:1.1;overflow-wrap:anywhere;}
+#drawer .tbtn .what em{font-size:11.5px;margin-top:2px;}
+#drawer .tgrid.c3 .tbtn{min-height:86px;}
+#drawer .tgrid.c3 .tbtn .ci{font-size:26px;}
+#drawer .tgrid.c3 .tbtn .what b{font-size:13.5px;}
+#drawer .tgrid.c3 .tbtn .what em{font-size:10.5px;}
+/* Ergebnis-Boxen: Namen nie abschneiden, bei 3–4 Spielern kompakt */
+.rbox .rn{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1;}
+.result.n3,.result.n4{gap:6px;margin-top:10px;}
+.result.n3 .rbox,.result.n4 .rbox{padding:6px 5px;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"ra rn" "ra rp" "x x";align-items:center;column-gap:6px;text-align:left;}
+.result.n3 .rbox .ra,.result.n4 .rbox .ra{grid-area:ra;font-size:22px;}
+.result.n3 .rbox .rn,.result.n4 .rbox .rn{grid-area:rn;font-size:12px;}
+.result.n3 .rbox .rp,.result.n4 .rbox .rp{grid-area:rp;font-size:18px;}
+.result.n3 .rbox .rt,.result.n4 .rbox .rt,.result.n3 .rbox .rv,.result.n4 .rbox .rv{grid-column:1/-1;font-size:11px;margin-top:2px;text-align:center;}
+.result.n3 .rbox .badge,.result.n4 .rbox .badge{font-size:13px;top:2px;right:3px;}
+/* „Weiter“ bleibt immer sichtbar */
+.panel .btn.next{position:sticky;bottom:0;z-index:3;margin-top:10px;background:#2a0f66;box-shadow:0 -10px 16px rgba(22,6,58,.9),0 4px 0 var(--ink);}
+/* Tresorraum offen: leicht golden hervorheben */
+.board.vr-open .vaultroom .vr-frame{border-color:#ffd60a;box-shadow:inset 0 0 0 2px #8a6d00,0 0 0 2px var(--ink),0 0 26px rgba(255,214,10,.75);background:linear-gradient(160deg,rgba(255,214,10,.28),rgba(255,170,0,.14));}
+.board.vr-open .vaultroom .vr-glow{background:radial-gradient(closest-side,rgba(255,214,10,.55),transparent 78%);}
+.board.vr-open .vrcore .vr-label{color:#ffd60a;}
+.board.vr-open .vrcore .vr-door{box-shadow:0 0 16px rgba(255,214,10,.9);}
+
+/* Antwort-Marken bei 3–4 Spielern: eigene Zeile, kleiner, Namen umbrechen statt abschneiden */
+.opts.np3:not(.tf) .opt,.opts.np4:not(.tf) .opt{flex-wrap:wrap;row-gap:4px;}
+.opts.np3:not(.tf) .opt .who,.opts.np4:not(.tf) .opt .who{flex-basis:100%;margin-left:0;justify-content:flex-end;flex-wrap:wrap;}
+.opts.np3:not(.tf) .opt .who:empty,.opts.np4:not(.tf) .opt .who:empty{display:none;}
+.opts.np3 .opt .who .wb i,.opts.np4 .opt .who .wb i{width:30px;height:30px;font-size:17px;}
+.opts.np3 .opt .who .wb small,.opts.np4 .opt .who .wb small{max-width:62px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.05;text-align:center;overflow-wrap:anywhere;}
+.opts.tf.np3 .opt .who,.opts.tf.np4 .opt .who{flex-wrap:wrap;max-width:70%;justify-content:flex-end;}
+.opts.np4 .opt{min-height:48px;padding:9px 10px;}
+/* Ergebnis bei 3–4 Spielern: eine Reihe, kompakt */
+.result.n3,.result.n4{display:grid;gap:5px;margin-top:8px;}
+.result.n3{grid-template-columns:repeat(3,minmax(0,1fr));}
+.result.n4{grid-template-columns:repeat(4,minmax(0,1fr));}
+.result.n3 .rbox,.result.n4 .rbox{display:flex;flex-direction:column;align-items:center;text-align:center;padding:5px 3px;gap:1px;}
+.result.n3 .rbox .ra,.result.n4 .rbox .ra{font-size:20px;}
+.result.n3 .rbox .rn,.result.n4 .rbox .rn{font-size:10.5px;line-height:1.05;}
+.result.n3 .rbox .rp,.result.n4 .rbox .rp{font-size:15px;}
+.result.n3 .rbox .rt,.result.n4 .rbox .rt,.result.n3 .rbox .rv,.result.n4 .rbox .rv{font-size:9.5px;margin-top:1px;}
+/* Chat-Blase verdeckt keine Antworten: während ein Fenster offen ist, ausblenden (Nachrichten poppen trotzdem auf) */
+body.sheet-open .chatbtn{opacity:0;pointer-events:none;}
+body.sheet-open .chatpop{top:calc(var(--safe-top) + 8px);right:50%;transform:translateX(50%);}
+.opts.locked.np3 .opt,.opts.locked.np4 .opt{min-height:40px;padding:6px 10px;font-size:15px;}
+.opts.locked.np3 .opt .k,.opts.locked.np4 .opt .k{width:28px;height:28px;font-size:13px;}
+.opts.locked.np3,.opts.locked.np4{gap:6px;}
+#drawer .tbtn .what b{font-size:clamp(11px,3.5vw,15px);hyphens:auto;-webkit-hyphens:auto;}
+#drawer .tgrid.c3 .tbtn .what b{font-size:clamp(10.5px,3.3vw,13.5px);}
+.panel .btn.next{padding:11px 14px;font-size:16px;}
+@media (max-height:700px){.panel .qtext{font-size:18px;margin:6px 0;} .panel .notel,.panel .keynote{font-size:14px;margin:6px 0;}}
+
+/* Figur basteln: keine verschachtelte Scroll-Liste mehr – die ganze Seite scrollt sofort */
+.screen.creator .heads{max-height:none;overflow:visible;}
+.screen.creator{touch-action:pan-y;}
+
+.a-mode span{animation-name:aDance;}
+/* Tresorraum-Rahmen sichtbar über dem Brett, Felder darüber */
+.board .field{transform:translateZ(1px);}
+.vaultroom{transform:translateZ(.5px)!important;}

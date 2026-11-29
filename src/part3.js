@@ -115,7 +115,7 @@ const logoHTML = (cls = '') => `<div class="logo ${cls}">${'KOPFNUSS'.split('').
 
 function showSplash() {
   const el = setScreen('splash', `<div class="rays"></div><div class="nut"><span class="xhat"></span>🧠</div>${logoHTML()}<div><span class="tagline">Das Quiz-Duell für 2–4</span></div><div class="spacer" style="flex:0 0 30px"></div><div class="tap">👆 Tippen zum Starten</div>`);
-  el.addEventListener('click', () => { Sound.init(); Sound.whoosh(); const code = (PARAMS.get('join') || '').toUpperCase(); code && P.name ? showJoin(code) : showHome(); }, { once: true });
+  el.addEventListener('click', () => { Sound.init(); Sound.whoosh(); const code = (PARAMS.get('join') || '').toUpperCase(); const go = () => code ? showJoin(code) : showHome(); if (!P.name) showCreator(true, go); else go(); }, { once: true });
 }
 
 function statsHTML() {
@@ -140,7 +140,7 @@ function statsHTML() {
 
 function showHome() {
   const el = setScreen('home', `
-    <div class="topbar"><button class="iconbtn" id="snd">${Sound.on ? '🔊' : '🔇'}</button><button class="iconbtn" id="prefs">⚙️</button><div class="spacer"></div><button class="iconbtn" id="rules">❓</button></div>
+    <div class="topbar"><button class="iconbtn" id="prefs">⚙️</button><div class="spacer"></div><button class="iconbtn" id="rules">❓</button></div>
     ${logoHTML('small')}
     <div class="center" style="margin:6px 0 14px"><span class="tagline">Wer ist schneller im Kopf?</span></div>
     <div class="card me-card">
@@ -154,18 +154,15 @@ function showHome() {
     <div class="col" style="margin:14px 0">
       <button class="btn" id="host">🎮 Spiel erstellen <small class="bsub">2–4 Spieler</small></button>
       <button class="btn cyan" id="join">🔑 Mit Code beitreten</button>
-      <button class="btn ghost" id="bot">🤖 Übungsspiel gegen den Computer</button>
     </div>
     ${statsHTML()}
     <div style="height:10px;flex:none"></div>`);
-  $('#snd', el).onclick = e => { Sound.on = !Sound.on; store.set('kn_sound', Sound.on); e.currentTarget.textContent = Sound.on ? '🔊' : '🔇'; Sound.click(); };
   $('#prefs', el).onclick = showPrefs;
   $('#rules', el).onclick = showRules;
   $('#edit', el).onclick = () => { Sound.click(); showCreator(); };
   const need = () => { if (!P.name) { showCreator(true); return false; } return true; };
   $('#host', el).onclick = () => { Sound.click(); if (need()) startHost(); };
   $('#join', el).onclick = () => { Sound.click(); if (need()) showJoin(''); };
-  $('#bot', el).onclick = () => { Sound.click(); if (need()) startBot(); };
 }
 function showPrefs() {
   Sound.click();
@@ -173,12 +170,16 @@ function showPrefs() {
   const panel = openSheet(`<div class="qhead"><span class="pill" style="--cc:var(--cyan)">⚙️ Einstellungen</span><div class="spacer"></div><button class="iconbtn" id="closeP">✕</button></div>
     ${row('names', 'Namen unter den Emojis', 'Bei der Auflösung steht klein der Name unter jedem Spieler-Emoji')}
     ${row('xmas', '🎄 Weihnachts-Look', 'Leichter Schneefall im Hintergrund & Mütze fürs Hirn')}
-    <button class="btn" id="okP" style="margin-top:16px">Fertig</button>`, '#22d3ff');
+    <div class="prefrow"><div><b>🔊 Ton</b><small>Sounds & Effekte im Spiel</small></div><button class="toggle ${Sound.on ? 'on' : ''}" id="sndT"><i></i></button></div>
+    <button class="btn ghost" id="solo" style="margin-top:14px">🤖 Solo gegen Computer</button>
+    <button class="btn" id="okP" style="margin-top:10px">Fertig</button>`, '#22d3ff');
+  $('#sndT', panel).onclick = e => { Sound.on = !Sound.on; store.set('kn_sound2', Sound.on); e.currentTarget.classList.toggle('on', Sound.on); if (Sound.on) { Sound.init(); Sound.click(); } };
+  $('#solo', panel).onclick = () => { closeSheet(); if (!P.name) { showCreator(true); return; } startBot(); };
   $$('.toggle', panel).forEach(b => b.onclick = () => { const k = b.dataset.k; PREFS[k] = !PREFS[k]; store.set('kn_prefs', PREFS); b.classList.toggle('on', PREFS[k]); Sound.click(); if (k === 'xmas') applyXmas(); });
   $('#closeP').onclick = $('#okP').onclick = () => { Sound.click(); closeSheet(); };
 }
 
-function showCreator(nameMissing) {
+function showCreator(nameMissing, after) {
   const el = setScreen('creator', `
     <div class="topbar"><button class="iconbtn" id="back">←</button><div class="spacer"></div><span class="label">Figur basteln</span><div class="spacer"></div><span style="width:44px"></span></div>
     <div class="podium-prev"><div class="spot"></div><div id="prev">${figureHTML(P, 'idle big')}</div></div>
@@ -213,8 +214,8 @@ function showCreator(nameMissing) {
   $('#ownok', el).onclick = takeOwn; own.addEventListener('keydown', e => { if (e.key === 'Enter') takeOwn(); });
   $$('.color', el).forEach(b => b.onclick = () => { Sound.click(); P.color = b.dataset.c; saveProfile(); $$('.color', el).forEach(x => x.classList.toggle('sel', x === b)); redraw(); });
   $$('.acc', el).forEach(b => b.onclick = () => { Sound.click(); const k = b.dataset.k; P[k] = b.dataset.v; saveProfile(); $$(`.acc[data-k="${k}"]`, el).forEach(x => x.classList.toggle('sel', x === b)); redraw(); });
-  const done = () => { if (!P.name) { name.focus(); name.style.boxShadow = '0 0 0 4px var(--pink)'; vibrate(80); return; } name.blur(); Sound.ok(); showHome(); };
-  $('#done', el).onclick = done; $('#back', el).onclick = () => { Sound.click(); name.blur(); showHome(); };
+  const done = () => { if (!P.name) { name.focus(); name.style.boxShadow = '0 0 0 4px var(--pink)'; vibrate(80); return; } name.blur(); Sound.ok(); P.made = true; saveProfile(); after ? after() : showHome(); };
+  $('#done', el).onclick = done; $('#back', el).onclick = () => { Sound.click(); name.blur(); if (!P.name) { done(); return; } after ? after() : showHome(); };
 }
 
 function showRules() {
@@ -226,7 +227,9 @@ function showRules() {
     <h3>🏛️ Tresorraum</h3><p>Erst mit ${KEYS_NEEDED}🔑 einer Kategorie darfst du hinein. Am passenden Tresor gibt es 3 Fragen: <b>2 richtig</b> (im Tresor-Rennen: <b>alle 3</b>) = 👑 Krone + 300 Punkte.</p>
     <h3>🎉 Sonderfelder</h3><p><b>⚡ Blitzrunde</b> · <b>🎯 Schätz-Duell</b> · <b>💘 Wer würde eher?</b> · <b>🧠 Gedankenleser</b> · <b>🃏 Bluffmeister</b> · <b>😜 Emoji-Übersetzer</b> · <b>✏️ Kritzel-Kopf</b> · <b>🤪 Quatsch-Runde</b> · <b>🎰 Glücksrad</b> · <b>❓ Überraschung</b>.</p>
     <h3>🔥 Serie, Handicap & Comeback</h3><p>3 Übereinstimmungen in Folge bringen Bonuspunkte. Wer deutlich führt, hat bei Wissensfragen weniger Zeit. Wer 400+ Punkte hinten liegt, kann eine <b>Comeback-Risikorunde</b> wagen.</p>
-    <h3>🏆 Sieg</h3><p><b>Punkte-Sieg:</b> Nach 6 bis 50 Runden gewinnt, wer die meisten Punkte hat – die letzte Runde zählt doppelt. <b>Tresor-Rennen:</b> Wer zuerst <b>${VAULT_GOAL} Tresore knackt</b>, gewinnt sofort.</p>
+    <h3>🏆 Sieg</h3><p><b>Punkte-Sieg:</b> Nach 6 bis 50 Runden gewinnt, wer die meisten Punkte hat – die letzte Runde zählt doppelt. <b>Tresor-Rennen:</b> Wer zuerst <b>${VAULT_GOAL} Tresore knackt</b> (je 3 von 3), gewinnt sofort. <b>♾️ Ultimate:</b> Keine Rundenzahl – Schluss ist erst, wenn jemand ${VAULT_GOAL} Tresore hat (je 2 von 3).</p>
+    <h3>🃏 Bluffmeister</h3><p>Erfinde eine Antwort, die echt klingt. Die anderen sollen die <b>richtige</b> Antwort finden: Treffer = +150. Fällt jemand auf deinen Bluff rein, bekommst <b>du +200</b> und er verliert 50.</p>
+    <h3>🎯 Schätzfragen</h3><p>In der Lobby an- oder abwählbar. Abgewählt gibt es keine Schätz-Felder, dafür ab und zu eine Schätzfrage in den Kategorien.</p>
     <button class="btn" id="okR" style="margin-top:16px">Alles klar!</button></div>`, '#ffd60a');
   $('#closeR', panel).onclick = $('#okR', panel).onclick = () => { Sound.click(); closeSheet(); };
 }
@@ -403,12 +406,13 @@ function renderLobby(s) {
       <div class="seg two">${[['love', '💘 Verliebt', 'Mit Pärchen- & heißen Fragen'], ['friends', '🤝 Freunde', 'Ohne Romantik-Fragen']].map(([k, n, d]) => `<button data-rel="${k}" class="${(st.relation || 'love') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
       <div class="label">Kategorien</div>
       <div class="seg">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" class="${st.mode === k ? 'sel' : ''}" ${dis}>${m.i} ${m.n}<small>${m.d}</small></button>`).join('')}</div>
-      <div class="chips">${chips}</div>
+      <div class="chips">${chips}<button class="chip ${st.est !== false ? 'on' : ''}" data-est="1" style="--cc:#22d3ff" ${dis}>🎯 Schätzfragen</button></div>
+      <small class="muted" style="font-weight:700">${st.est !== false ? '🎯 Schätz-Felder liegen auf dem Brett.' : '🎯 Keine Schätz-Felder – dafür ab und zu eine Schätzfrage in den Kategorien.'}</small>
       ${catsOk ? '' : '<div class="center" style="color:var(--pink);font-weight:900">Mindestens 3 Kategorien wählen!</div>'}
       <div class="label">Spiellänge</div>
-      <div class="seg">${[[6, 'Quickie', '~5 Min'], [10, 'Normal', '~10 Min'], [15, 'Lang', '~15 Min'], [25, 'Marathon', '~25 Min'], [50, 'Mega', '~45 Min']].map(([v, n, d]) => `<button data-t="${v}" class="${st.turns === v ? 'sel' : ''}" ${dis}>${n}<small>${v} Runden · ${d}</small></button>`).join('')}</div>
+      <div class="seg">${[[6, 'Quickie', '~5 Min'], [10, 'Normal', '~10 Min'], [15, 'Lang', '~15 Min'], [25, 'Marathon', '~25 Min'], [50, 'Mega', '~45 Min'], [0, '♾️ Ultimate', 'bis einer 3 Tresore hat']].map(([v, n, d]) => `<button data-t="${v}" class="${+st.turns === v ? 'sel' : ''}" ${dis}>${n}<small>${v ? v + ' Runden · ' : ''}${d}</small></button>`).join('')}</div>
       <div class="label">Wer gewinnt?</div>
-      <div class="seg two">${[['points', '🏆 Punkte-Sieg', 'Meiste Punkte nach allen Runden'], ['vault', '🔐 Tresor-Rennen', `Zuerst ${VAULT_GOAL} Tresore knacken`]].map(([k, n, d]) => `<button data-win="${k}" class="${(st.win || 'points') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>
+      ${isUltimate(st) ? `<div class="card center" style="font-weight:800;font-size:14px">♾️ Ultimate: Wer zuerst ${VAULT_GOAL} Tresore knackt (je 2 von 3 richtig), gewinnt.</div>` : `<div class="seg two">${[['points', '🏆 Punkte-Sieg', 'Meiste Punkte nach allen Runden'], ['vault', '🔐 Tresor-Rennen', `Zuerst ${VAULT_GOAL} Tresore knacken`]].map(([k, n, d]) => `<button data-win="${k}" class="${(st.win || 'points') === k ? 'sel' : ''}" ${dis}>${n}<small>${d}</small></button>`).join('')}</div>`}
       <div class="label">Würfel-Design</div>
       <div class="chips">${Object.entries(DICE).map(([k, n]) => `<button class="chip look ${(st.dice || 'classic') === k ? 'on' : ''}" data-dice="${k}" ${dis}>${n}</button>`).join('')}</div>
       <div class="label">Hintergrund & Spielfeld</div>
@@ -431,6 +435,7 @@ function renderLobby(s) {
     $$('[data-mode]', el).forEach(b => b.onclick = () => set({ mode: b.dataset.mode }));
     $$('[data-rel]', el).forEach(b => b.onclick = () => set({ relation: b.dataset.rel }));
     $$('[data-win]', el).forEach(b => b.onclick = () => set({ win: b.dataset.win }));
+    $$('[data-est]', el).forEach(b => b.onclick = () => set({ est: st.est === false }));
     $$('[data-dice]', el).forEach(b => b.onclick = () => { lookPreview('dice', b.dataset.dice); set({ dice: b.dataset.dice }); });
     $$('[data-theme]', el).forEach(b => b.onclick = () => { lookPreview('theme', b.dataset.theme); set({ theme: b.dataset.theme }); });
     $$('[data-kick]', el).forEach(b => b.onclick = () => { if (confirm('Spieler aus der Lobby entfernen?')) act({ type: 'kick', i: +b.dataset.kick }); });
@@ -646,7 +651,7 @@ async function animateMove(st) {
 }
 
 function updateHud(s) {
-  const race = s.settings && s.settings.win === 'vault';
+  const race = isRace(s.settings);
   const order = [C.me].concat(s.players.map((_, i) => i).filter(i => i !== C.me));
   const hud = $('#hud'); if (!hud) return;
   const old = {}; $$('.pchip', hud).forEach(c => old[c.dataset.i] = +c.dataset.score);
@@ -656,7 +661,7 @@ function updateHud(s) {
     return `<div class="pchip ${s.turn === i && s.stage.type !== 'end' ? 'active' : ''} ${pl.connected ? '' : 'offline'}" data-i="${i}" data-score="${pl.score}" style="--pc:${pl.color}">
       <span class="pa">${esc(pl.head)}</span><span class="pinfo"><span class="pn">${esc(pl.name)}${i === C.me ? ' ·du' : ''}</span><span class="ps">${pl.score}</span></span>
       ${race ? `<span class="pcr">🏆${cr}/${VAULT_GOAL}</span>` : cr ? `<span class="pcr">👑${cr}</span>` : ''}</div>`;
-  }).join('') + `<div class="round" id="round"><small>Runde</small><b>${Math.min(Math.floor(s.turnNo / s.players.length) + 1, s.totalTurns / s.players.length)}/${s.totalTurns / s.players.length}</b>${s.final ? '<span class="fin">x2</span>' : ''}</div>`;
+  }).join('') + `<div class="round" id="round"><small>Runde</small><b>${s.totalTurns ? `${Math.min(Math.floor(s.turnNo / s.players.length) + 1, s.totalTurns / s.players.length)}/${s.totalTurns / s.players.length}` : `${Math.floor(s.turnNo / s.players.length) + 1}/∞`}</b>${s.final ? '<span class="fin">x2</span>' : ''}</div>`;
   $$('.pchip', hud).forEach(c => { const o = old[c.dataset.i], v = +c.dataset.score; if (o != null && o !== v) countUp(c.querySelector('.ps'), o, v); });
   $('#round', hud).onclick = () => { if (confirm('Spiel wirklich verlassen?')) leaveGame(); };
   // Schlüssel-Leiste (antippen = Details)
@@ -683,6 +688,8 @@ function updateHud(s) {
     }
     if (NODES[i].zone === 'hub') el.classList.toggle('gated', !canEnterVaults(L) && NODES[L.pos] && NODES[L.pos].zone !== 'hub');
   });
+  const bd = $('#board'); if (bd) bd.classList.toggle('vr-open', canEnterVaults(L));
+  const lab = $('.vr-label'); if (lab) lab.textContent = canEnterVaults(L) ? 'OFFEN' : 'TRESOR';
 }
 function countUp(el, from, to) {
   if (!el) return;
@@ -715,11 +722,12 @@ function optLabel(o, s, me) {
   const f = s.fields[o.to], pl = s.players[me];
   let what, sub = '';
   const k = f.c ? keyCount(pl, f.c) : 0;
-  if (f.t === 'vault') { what = `🔐 ${CATS[f.c].s}-Tresor`; sub = pl.crowns[f.c] ? '👑 schon deiner' : k >= KEYS_NEEDED ? '🔑🔑🔑 bereit!' : `<i class="warn">${k}/${KEYS_NEEDED} 🔑 – zu wenig</i>`; }
-  else if (f.t === 'cat') { what = `${CATS[f.c].i} ${CATS[f.c].s}`; sub = k >= KEYS_NEEDED || pl.crowns[f.c] ? 'Punkte-Duell' : `🔑 ${k}/${KEYS_NEEDED} → ${k + 1}`; }
-  else if (f.t === 'start') { what = '🚀 Start'; sub = '+150 Punkte'; }
-  else { what = `${FT[f.t].i} ${FT[f.t].n}`; }
-  return `<span class="dir">${o.steps}</span><span class="what"><b>${what}</b>${sub ? `<em>${sub}</em>` : ''}</span>`;
+  let icon;
+  if (f.t === 'vault') { icon = '🔐'; what = `${CATS[f.c].s}-Tresor`; sub = pl.crowns[f.c] ? '👑 schon deiner' : k >= KEYS_NEEDED ? '🔑 3/3 bereit!' : `<i class="warn">🔑 ${k}/${KEYS_NEEDED} – zu wenig</i>`; }
+  else if (f.t === 'cat') { icon = CATS[f.c].i; what = CATS[f.c].s; sub = pl.crowns[f.c] ? '👑 geknackt' : k >= KEYS_NEEDED ? '🔑 3/3 – ab zum Tresor' : `🔑 ${k}/${KEYS_NEEDED}`; }
+  else if (f.t === 'start') { icon = '🚀'; what = 'Start'; sub = '+150 Punkte'; }
+  else { icon = FT[f.t].i; what = FT[f.t].n; }
+  return `<span class="dir">${o.steps}</span><span class="ci">${icon}</span><span class="what"><b>${what}</b>${sub ? `<em>${sub}</em>` : ''}</span>`;
 }
 function openDrawer(html) {
   let d = $('#drawer');
@@ -767,7 +775,7 @@ function enterStage(st, s) {
           f.insertAdjacentHTML('beforeend', `<span class="marker"><b>${o.steps}</b></span>`);
         });
         if (mine) {
-          const n = st.opts.length, cols = n > 8 ? 3 : 2;
+          const n = st.opts.length, cols = n > 4 ? 3 : 2;
           const d = openDrawer(`<div class="dhead">🎲 ${st.dice[0]} & ${st.dice[1]}${pasch ? ' · PASCH!' : ''} – wohin?</div><div class="tgrid c${cols}">${st.opts.map((o, i) => `<button class="tbtn" data-i="${i}">${optLabel(o, C.s, C.me)}</button>`).join('')}</div><div class="dhint">…oder tippe direkt auf ein leuchtendes Feld</div>`);
           $$('.tbtn', d).forEach(b => b.onclick = () => choose(+b.dataset.i));
           setAction(`<div class="waitbar">👇 Ziel wählen</div>`);
@@ -915,7 +923,7 @@ function optsHTML(st) {
   if (q.kind === 'who') return `<div class="opts who2 n${NP()}" id="opts">${C.s.players.map((p, i) => `<button class="opt" data-v="${i}" style="--pc:${p.color}"><span class="whofig">${figureHTML(p)}</span><span class="wname">${esc(p.name)}</span><span class="who"></span></button>`).join('')}</div>`;
   if (q.kind === 'sort') return `<div class="sorthint">👆 Tippe der Reihe nach – <b>1 = ${esc(q.top || 'ganz oben')}</b>. Nochmal tippen = zurücknehmen.</div><div class="opts sortopts" id="opts">${q.options.map((o, i) => `<button class="opt" data-v="${i}"><span class="k rk"></span><span class="ot">${esc(o)}</span></button>`).join('')}</div>`;
   const keys = ['A', 'B', 'C', 'D'];
-  return `<div class="opts ${q.kind === 'tf' ? 'tf' : ''}" id="opts">${q.options.map((o, i) => `<button class="opt" data-v="${i}"><span class="k">${keys[i]}</span><span class="ot">${q.kind === 'tf' ? (i === 0 ? '✅<br>' : '❌<br>') : ''}${esc(o)}</span><span class="who"></span></button>`).join('')}</div>`;
+  return `<div class="opts np${NP()} ${q.kind === 'tf' ? 'tf' : ''}" id="opts">${q.options.map((o, i) => `<button class="opt" data-v="${i}"><span class="k">${keys[i]}</span><span class="ot">${q.kind === 'tf' ? (i === 0 ? '✅<br>' : '❌<br>') : ''}${esc(o)}</span><span class="who"></span></button>`).join('')}</div>`;
 }
 // Emoji-Marke eines Spielers auf einer Antwort (Name klein darunter, abschaltbar)
 const whoMark = p => `<span class="wb" style="--pc:${p.color}"><i>${esc(p.head)}</i>${PREFS.names ? `<small>${esc(p.name)}</small>` : ''}</span>`;
@@ -1080,7 +1088,7 @@ function renderVaultResult(st, s) {
     <h2 style="--cc:${st.success ? 'var(--lime)' : 'var(--red)'}">${st.success ? 'GEKNACKT!' : 'BLEIBT ZU!'}</h2>
     <div class="pips">${[0, 1, 2].map(i => `<i class="${st.marks[i] === 1 ? 'ok' : st.marks[i] === 0 ? 'no' : ''}"></i>`).join('')}</div>
     <p>${st.success ? `${esc(p.name)} holt sich die Krone „${esc(c.n)}“ und <b>+${st.bonus}</b> Punkte!` : `${esc(p.name)} hatte ${st.got} von ${st.need} nötigen richtigen Antworten.${p.keys[st.cat] ? ' Die Schlüssel bleiben erhalten – nächster Versuch! 🔑' : ''}`}</p>
-    ${s.settings.win === 'vault' ? `<p class="muted">🏆 Tresor-Rennen: ${esc(p.name)} hat ${crownCount(p)}/${VAULT_GOAL} Tresore</p>` : ''}
+    ${isRace(s.settings) ? `<p class="muted">🏆 Tresor-Rennen: ${esc(p.name)} hat ${crownCount(p)}/${VAULT_GOAL} Tresore</p>` : ''}
     </div>${nextBtn()}`, c.c);
   if (st.success) { Sound.fanfare(); burst(mine ? 120 : 60); vibrate([50, 50, 50, 50, 200]); } else { Sound.sad(); vibrate(200); }
   wireNext(panel, st);
